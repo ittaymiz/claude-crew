@@ -1,0 +1,17 @@
+{
+  "name": "claude-crew",
+  "version": "0.1.0",
+  "description": "A local dashboard for running many Claude Code sessions at once: who is working, who needs you, and what each one shipped.",
+  "license": "MIT",
+  "private": false,
+  "main": "server.js",
+  "bin": { "claude-crew": "server.js" },
+  "scripts": {
+    "start": "node server.js",
+    "demo": "DEMO=1 node server.js",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "files": ["server.js", "index.html", "demo/", "skills/", "README.md", "LICENSE"],
+  "keywords": ["claude", "claude-code", "dashboard", "agents", "subagents", "workflow"]
+}

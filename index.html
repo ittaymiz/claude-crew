@@ -1,0 +1,1417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Crew</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #fff8ec; --bg2: #ffeed1; --card: #ffffff; --ink: #24203a; --muted: #6f6a85; --line: #24203a; --soft: #f4efe4;
+  --accent: #7b5cff; --run: #2f80ff; --run-bg: #dcebff; --ok: #12a05c; --ok-bg: #d6f7e5;
+  --bad: #e5484d; --bad-bg: #ffe1e1; --warn: #d98200; --warn-bg: #fff0c8; --idle: #a8a3b8;
+  --shadow: 4px 4px 0 var(--line); --shadow-sm: 2px 2px 0 var(--line);
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --round: "Fredoka", "Nunito", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17142a; --bg2: #1f1b38; --card: #262143; --ink: #f3efff; --muted: #a9a2c9; --line: #0a0817; --soft: #2f2952;
+    --accent: #a993ff; --run: #6aa8ff; --run-bg: #1d2f57; --ok: #4ad991; --ok-bg: #143a29;
+    --bad: #ff7b7f; --bad-bg: #4a1d23; --warn: #ffc14d; --warn-bg: #45330f; --idle: #6c6690;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17142a; --bg2: #1f1b38; --card: #262143; --ink: #f3efff; --muted: #a9a2c9; --line: #0a0817; --soft: #2f2952;
+  --accent: #a993ff; --run: #6aa8ff; --run-bg: #1d2f57; --ok: #4ad991; --ok-bg: #143a29;
+  --bad: #ff7b7f; --bad-bg: #4a1d23; --warn: #ffc14d; --warn-bg: #45330f; --idle: #6c6690;
+}
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; }
+body { margin: 0; color: var(--ink); font: 14px/1.45 "Nunito", -apple-system, system-ui, sans-serif; font-weight: 600;
+  background: var(--bg) radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 9%, transparent) 1.2px, transparent 0) 0 0 / 22px 22px; }
+code { font-family: var(--mono); font-size: 12px; background: var(--soft); padding: 0 5px; border-radius: 5px; }
+a { color: var(--accent); }
+
+/* ---------- header ---------- */
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px);
+  border-bottom: 3px solid var(--line); padding: 10px 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.brand { display: flex; gap: 10px; align-items: center; }
+.brand h1 { font: 700 22px/1 var(--round); margin: 0; letter-spacing: .2px; }
+.brand small { display: block; font: 600 11px var(--round); color: var(--muted); margin-top: 3px; }
+.tabs { display: flex; gap: 6px; }
+.tabs button { font: 600 14px var(--round); border: 2.5px solid var(--line); background: var(--card); color: var(--ink);
+  padding: 5px 14px; border-radius: 12px; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform .08s; }
+.tabs button:hover { transform: translate(-1px, -1px); }
+.tabs button.on { background: var(--accent); color: #fff; }
+.spacer { flex: 1; }
+label.tog { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; color: var(--muted); }
+label.tog input { accent-color: var(--accent); width: 16px; height: 16px; }
+.upd { font: 600 12px var(--round); color: var(--muted); font-variant-numeric: tabular-nums; display: flex; gap: 6px; align-items: center; }
+.heart { display: inline-block; animation: beat 2s infinite; }
+.upd.off .heart { animation: none; filter: grayscale(1); }
+@keyframes beat { 0%, 60%, 100% { transform: scale(1); } 10% { transform: scale(1.3); } 20% { transform: scale(1); } 30% { transform: scale(1.2); } }
+
+main { padding: 18px 20px 80px; max-width: 1900px; margin: 0 auto; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+main > * { min-width: 0; }
+
+/* ---------- scoreboard ---------- */
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { background: var(--card); border: 3px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 10px 14px;
+  display: flex; gap: 10px; align-items: center; }
+.tile .em { font-size: 30px; line-height: 1; }
+.tile .num { font: 700 28px/1 var(--round); font-variant-numeric: tabular-nums; }
+.tile .lbl { font-size: 12px; color: var(--muted); }
+.tile.hot { background: var(--run-bg); }
+.tile.hot .em { animation: wiggle 1.2s infinite; }
+@keyframes wiggle { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+
+.sectitle { font: 700 18px var(--round); margin: 4px 0 -4px; display: flex; gap: 8px; align-items: center; }
+.sectitle .meta { font-family: "Nunito"; }
+
+/* ---------- cards ---------- */
+.card { background: var(--card); border: 3px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 16px 18px; position: relative; }
+.card.busy { box-shadow: 6px 6px 0 var(--run); }
+.shead { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.stitle { font: 700 18px/1.2 var(--round); cursor: pointer; }
+.stitle:hover { color: var(--accent); text-decoration: underline wavy; text-underline-offset: 4px; }
+.meta { color: var(--muted); font-size: 12px; font-weight: 600; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.chip { font: 600 12px var(--round); border: 2px solid var(--line); border-radius: 99px; padding: 1px 10px; background: var(--chip, var(--soft)); color: #24203a; white-space: nowrap; }
+.pill { font: 600 12px var(--round); padding: 2px 10px; border-radius: 99px; border: 2px solid var(--line); white-space: nowrap; text-transform: lowercase; display: inline-flex; gap: 4px; align-items: center; }
+.s-running, .s-busy, .s-active { color: var(--run); background: var(--run-bg); }
+.s-done, .s-completed, .s-met { color: var(--ok); background: var(--ok-bg); }
+.s-failed, .s-error, .s-killed { color: var(--bad); background: var(--bad-bg); }
+.s-stale, .s-waiting { color: var(--warn); background: var(--warn-bg); }
+.s-idle, .s-stopped, .s-unknown, .s-replaced, .s-cleared, .s-session-closed, .s-live { color: var(--muted); background: var(--soft); }
+
+/* session mascot */
+.mascot { width: 62px; height: 62px; flex: none; }
+.mascot.busy { animation: bounce 1.1s infinite ease-in-out; }
+.mascot.sleep { animation: breathe 3.5s infinite ease-in-out; }
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+.zzz { font: 700 14px var(--round); fill: var(--muted); animation: zz 2.4s infinite; }
+@keyframes zz { 0% { opacity: 0; transform: translate(0, 4px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -6px); } }
+
+.facts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.fact { font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+.fresh { font: 600 12px var(--round); padding: 1px 8px; border-radius: 99px; border: 2px solid var(--line); }
+.fresh.f0 { background: var(--ok-bg); color: var(--ok); }
+.fresh.f1 { background: var(--warn-bg); color: var(--warn); }
+.fresh.f2 { background: var(--bad-bg); color: var(--bad); }
+.fresh.f3 { background: var(--soft); color: var(--muted); }
+
+/* speech bubble */
+.bubble { position: relative; margin: 14px 0 0 30px; background: var(--bg2); border: 2.5px solid var(--line); border-radius: 16px;
+  padding: 8px 12px; display: flex; gap: 8px; align-items: center; min-width: 0; }
+.bubble::before { content: ""; position: absolute; left: -12px; top: -12px; width: 18px; height: 18px; background: var(--bg2);
+  border-left: 2.5px solid var(--line); border-top: 2.5px solid var(--line); transform: skew(30deg) rotate(20deg); }
+.bubble .ico { font-size: 20px; flex: none; }
+.bubble .k { font: 600 11px var(--round); color: var(--muted); text-transform: uppercase; flex: none; }
+.bubble .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bubble.live .ico { animation: wiggle 1s infinite; }
+.tool { font: 600 12px var(--mono); background: var(--card); border: 2px solid var(--line); border-radius: 7px; padding: 0 6px; margin-right: 6px; }
+.dots::after { content: "…"; animation: dots 1.2s steps(4) infinite; display: inline-block; width: 1.2em; overflow: hidden; vertical-align: bottom; }
+@keyframes dots { 0% { width: 0; } 100% { width: 1.2em; } }
+
+/* goal */
+.goalbox { margin-top: 14px; border: 2.5px dashed var(--line); border-radius: 16px; padding: 10px 12px; background: color-mix(in srgb, var(--warn-bg) 55%, var(--card)); }
+.goalrow { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.trophy { font-size: 22px; }
+.cond { font: 600 15px var(--round); }
+.turns { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.tk { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 11px; background: var(--soft); }
+.tk.met { background: var(--ok-bg); } .tk.no { background: var(--bad-bg); } .tk.def { background: var(--run-bg); } .tk.skip { background: var(--warn-bg); }
+.note { font-size: 12.5px; margin-top: 6px; }
+.note.info { color: var(--run); } .note.warn { color: var(--warn); } .note.meta { color: var(--muted); }
+
+/* ---------- workflow ---------- */
+.wf { margin-top: 16px; border: 2.5px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--soft) 60%, var(--card)); padding: 12px 14px; }
+.wfhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.wfname { font: 700 16px var(--round); }
+.prog { height: 14px; border: 2.5px solid var(--line); border-radius: 99px; background: var(--card); overflow: hidden; margin-top: 10px; position: relative; }
+.prog > i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(45deg, var(--ok) 0 10px, color-mix(in srgb, var(--ok) 75%, #fff) 10px 20px); border-right: 2.5px solid var(--line); }
+.wf.running .prog > i { animation: stripes 1s linear infinite; background-size: 28px 28px; }
+@keyframes stripes { to { background-position: 28px 0; } }
+.prog span { position: absolute; inset: 0; text-align: center; font: 700 10px/9px var(--round); color: var(--ink); }
+
+.track { display: flex; align-items: flex-start; margin: 16px 0 4px; overflow-x: auto; padding: 4px 2px 6px; }
+.stop { flex: 1 1 0; min-width: 78px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; }
+.stop::before { content: ""; position: absolute; top: 22px; left: -50%; width: 100%; height: 5px; background: var(--idle); border-block: 2px solid var(--line); z-index: 0; }
+.stop:first-child::before { display: none; }
+.stop.done::before, .stop.current::before { background: var(--ok); }
+.stop .st { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--line); background: var(--card); display: grid; place-items: center;
+  font-size: 22px; position: relative; z-index: 1; box-shadow: var(--shadow-sm); }
+.stop.done .st { background: var(--ok-bg); }
+.stop.current .st { background: var(--run-bg); animation: glow 1.4s infinite; }
+.stop.failed .st { background: var(--bad-bg); }
+.stop.todo .st { filter: grayscale(1); opacity: .6; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--run) 60%, transparent), var(--shadow-sm); } 50% { box-shadow: 0 0 0 8px transparent, var(--shadow-sm); } }
+.stop .badge { position: absolute; top: -6px; right: calc(50% - 30px); z-index: 2; font: 700 10px/16px var(--round); min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 99px; border: 2px solid var(--line); background: var(--card); }
+.stop.done .badge { background: var(--ok); color: #fff; }
+.stop .runner { position: absolute; top: -20px; z-index: 3; font-size: 18px; animation: hop .7s infinite; }
+@keyframes hop { 0%, 100% { transform: translateY(0) scaleX(-1); } 50% { transform: translateY(-5px) scaleX(-1); } }
+.stop .pn { font: 600 12px var(--round); margin-top: 6px; }
+.stop.todo .pn { color: var(--muted); }
+
+.phgroup { margin-top: 12px; }
+.phlabel { font: 700 12px var(--round); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px 4px; display: flex; gap: 6px; align-items: center; }
+.crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+
+/* agent cards */
+.agent { background: var(--card); border: 2.5px solid var(--line); border-radius: 16px; padding: 10px; display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px;
+  cursor: pointer; box-shadow: var(--shadow-sm); transition: transform .08s; position: relative; min-width: 0; }
+.agent:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--line); }
+.agent.running { background: color-mix(in srgb, var(--run-bg) 55%, var(--card)); }
+.agent.failed { background: color-mix(in srgb, var(--bad-bg) 60%, var(--card)); }
+.agent.done { opacity: .9; }
+.av { width: 50px; height: 50px; border-radius: 14px; border: 2.5px solid var(--line); display: grid; place-items: center; font-size: 28px; position: relative; background: var(--avbg, var(--soft)); }
+.agent.running .av { animation: bounce 1s infinite ease-in-out; }
+.agent.stale .av, .agent.stopped .av { filter: saturate(.3); }
+.mood { position: absolute; right: -8px; bottom: -8px; font-size: 16px; background: var(--card); border: 2px solid var(--line); border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; }
+.atop { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.aname { font: 700 13px var(--round); white-space: nowrap; }
+.ago { margin-left: auto; font: 600 11px var(--round); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adesc { font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-top: 1px; }
+.adoing { margin-top: 6px; font-size: 12px; background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adoing .tool { font-size: 11px; }
+.aerr { margin-top: 4px; font-size: 12px; color: var(--bad); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.astat { font-size: 12px; color: var(--muted); }
+
+details > summary { cursor: pointer; font: 600 13px var(--round); color: var(--muted); margin-top: 10px; list-style: none; }
+details > summary::before { content: "▸ "; } details[open] > summary::before { content: "▾ "; }
+.logs { font-size: 12px; color: var(--muted); margin-top: 8px; font-family: var(--mono); }
+.empty { color: var(--muted); text-align: center; padding: 50px 0; font: 600 16px var(--round); }
+.empty .big { font-size: 60px; display: block; margin-bottom: 8px; }
+
+/* roll call: every working agent, one line each */
+.roll { background: var(--card); border: 3px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 10px 12px; }
+.roll .rgrp { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 4px 14px; margin: 4px 0 10px; }
+.roll .rhead { font: 700 13px var(--round); display: flex; gap: 8px; align-items: center; margin-top: 6px; cursor: pointer; }
+.roll .rhead:hover .rt { text-decoration: underline; }
+.roll .rhead .meta { font-weight: 600; }
+.roll .rhead svg.mascot { width: 24px !important; height: 24px !important; flex: none; animation: none; }
+.roll .rhead svg.mascot path[fill='#6ec3ff'] { display: none; }
+.rrow { display: grid; grid-template-columns: 26px 120px minmax(0, 1fr) 36px; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 10px; cursor: pointer;
+  background: color-mix(in srgb, var(--run-bg) 45%, var(--card)); border: 2px solid transparent; font-size: 12px; min-width: 0; }
+.rrow:hover { border-color: var(--line); }
+.rrow.stale { background: var(--soft); opacity: .8; }
+.rrow .re { font-size: 18px; text-align: center; }
+.rrow .rn { font: 700 12px var(--round); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rrow .rd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rrow .rd .rdo { color: var(--muted); }
+.rrow .ra { font: 600 11px var(--round); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.tile[data-jump] { cursor: pointer; }
+
+/* ---------- board view: sessions side by side ---------- */
+.viewbtn { font: 700 13px var(--round); border: 2.5px solid var(--line); border-radius: 12px; background: var(--card); padding: 5px 10px; cursor: pointer; box-shadow: var(--shadow-sm); }
+.stage { column-width: 430px; column-gap: 16px; }
+.stage > .sc { break-inside: avoid; margin-bottom: 16px; }
+.sc { background: var(--card); border: 3px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 12px; min-width: 0; position: relative; display: flex; flex-direction: column; gap: 8px; }
+.sc.busy { box-shadow: 5px 5px 0 var(--run); }
+.sc.watching { box-shadow: 5px 5px 0 var(--warn); }
+.sc .sch { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.sc .sch svg.mascot { width: 38px; height: 38px; }
+.sc .sct { font: 700 15px/1.25 var(--round); cursor: pointer; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sc .sct:hover { color: var(--accent); }
+.sc .scm { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.sc .scm .chip, .sc .scm .pill, .sc .scm .fresh { font-size: 11px; padding: 0 7px; }
+.sc .scb { display: flex; gap: 4px; }
+.sc .scb button { font-size: 13px; border: 2px solid var(--line); border-radius: 9px; background: var(--card); cursor: pointer; padding: 1px 6px; }
+.sc .scb button:hover { background: var(--run-bg); }
+.sc .now { font-size: 12px; background: var(--bg2); border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc .now .k { font: 700 10px var(--round); color: var(--muted); text-transform: uppercase; margin-right: 4px; }
+.sc .gl { font-size: 12px; border: 2px dashed var(--line); border-radius: 10px; padding: 4px 8px; background: color-mix(in srgb, var(--warn-bg) 55%, var(--card)); display: flex; gap: 6px; align-items: center; min-width: 0; }
+.sc .gl .gc { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.sc .gl .meta, .sc .gl .pill { flex: none; font-size: 11px; }
+.sc .bgl { font-size: 12px; color: var(--warn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc .wfc { border: 2px solid var(--line); border-radius: 12px; padding: 6px 8px; background: color-mix(in srgb, var(--soft) 60%, var(--card)); }
+.sc .wfc .wft { display: flex; gap: 6px; align-items: center; font: 700 13px var(--round); min-width: 0; }
+.sc .wfc .wft .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc .wfc .wft .pill { font-size: 10px; padding: 0 6px; }
+.sc .wfc .wft .meta { margin-left: auto; white-space: nowrap; }
+.sc .wfc .prog { height: 10px; margin-top: 5px; border-width: 2px; }
+.sc .wfc .prog span { display: none; }
+.phs { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.ph { font: 600 11px var(--round); border: 2px solid var(--line); border-radius: 99px; padding: 0 7px; background: var(--card); white-space: nowrap; }
+.ph.done { background: var(--ok-bg); } .ph.current { background: var(--run-bg); } .ph.failed { background: var(--bad-bg); } .ph.todo { opacity: .55; }
+.alist { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.sc > .alist { margin-top: 0; }
+.ar { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 10px; cursor: pointer; border: 2px solid transparent;
+  background: color-mix(in srgb, var(--run-bg) 45%, var(--card)); min-width: 0; }
+.ar:hover { border-color: var(--line); }
+.ar.done, .ar.replaced, .ar.stopped { background: var(--soft); opacity: .75; }
+.ar.failed { background: var(--bad-bg); }
+.ar.stale { background: var(--warn-bg); }
+.ar .e { font-size: 20px; text-align: center; }
+.ar .l1 { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar .l1 b { font-family: var(--round); }
+.ar .l2 { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+.ar .t { font: 600 11px var(--round); color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sc details > summary { margin-top: 0; font-size: 12px; }
+.sc .marked-dot { position: absolute; top: -8px; right: -8px; }
+
+/* team strip: every agent of the session as a small avatar */
+.team { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.team .tl { font: 700 11px var(--round); color: var(--muted); margin-right: 2px; white-space: nowrap; }
+.av2 { width: 28px; height: 28px; border-radius: 9px; border: 2px solid var(--line); background: var(--avbg, var(--soft)); display: grid; place-items: center;
+  font-size: 15px; position: relative; cursor: pointer; flex: none; }
+.av2:hover { transform: translateY(-2px); }
+.av2 i { position: absolute; right: -6px; bottom: -6px; font-style: normal; font-size: 10px; line-height: 14px; width: 15px; height: 15px; text-align: center;
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 50%; }
+.av2.running, .av2.stale { box-shadow: 0 0 0 2px var(--run); }
+.av2.running { animation: bounce 1s infinite ease-in-out; }
+.av2.done, .av2.replaced, .av2.stopped { filter: saturate(.45); opacity: .75; }
+.av2.failed { box-shadow: 0 0 0 2px var(--bad); }
+.team .sep { width: 2px; height: 20px; background: color-mix(in srgb, var(--line) 25%, transparent); margin: 0 3px; }
+.past { font-size: 11px; color: var(--muted); }
+.past summary { font-size: 11px !important; }
+.past .pw { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+
+/* PR links */
+.prs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.prs .tl { font: 700 11px var(--round); color: var(--muted); margin-right: 2px; }
+a.pr { white-space: nowrap; font: 600 11px var(--round); text-decoration: none; color: var(--ink); border: 2px solid var(--line); border-radius: 8px; padding: 1px 7px; background: var(--card);
+  display: inline-flex; gap: 5px; align-items: center; max-width: 100%; min-width: 0; }
+a.pr:hover { background: var(--run-bg); }
+a.pr .pt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; font-weight: 600; }
+a.pr .ps { font-size: 10px; border-radius: 99px; padding: 0 5px; }
+a.pr.open .ps { background: var(--ok-bg); color: var(--ok); }
+a.pr.draft .ps { background: var(--soft); color: var(--muted); }
+a.pr.merged .ps { background: #e9dcff; color: #6b3fd1; }
+a.pr.closed .ps { background: var(--bad-bg); color: var(--bad); }
+a.pr.merged, a.pr.closed { opacity: .8; }
+.prs.big a.pr { font-size: 12px; } .prs.big a.pr .pt { max-width: 320px; }
+
+/* your turn: finished or blocked sessions, until you hide them */
+.yt { border: 3px solid var(--line); border-radius: 22px; padding: 12px; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--warn-bg) 70%, var(--card)) 0 14px, var(--card) 14px 28px); }
+.yt .ythead { display: flex; gap: 10px; align-items: center; margin: 0 4px 10px; flex-wrap: wrap; }
+.yt .ythead .meta { flex: 1; }
+.ytbtn { font: 700 12px var(--round); border: 2px solid var(--line); border-radius: 10px; background: var(--card); padding: 3px 10px; cursor: pointer; box-shadow: var(--shadow-sm); }
+.ytbtn:hover { background: var(--ok-bg); }
+.sc.myturn { box-shadow: 5px 5px 0 var(--warn); }
+.sc.blocked { box-shadow: 5px 5px 0 var(--bad); animation: nudge 2.4s infinite; }
+@keyframes nudge { 0%, 85%, 100% { transform: none; } 90% { transform: rotate(-.6deg); } 95% { transform: rotate(.6deg); } }
+.why { font: 700 13px var(--round); border: 2px solid var(--line); border-radius: 10px; padding: 5px 9px; display: flex; gap: 8px; align-items: center; }
+.why.blocked { background: var(--bad-bg); color: var(--bad); }
+.why.myturn { background: var(--warn-bg); color: var(--warn); }
+.why .ytbtn { margin-left: auto; font-size: 11px; padding: 1px 8px; }
+.why .ytbtn + .ytbtn { margin-left: 4px; }
+.sc .said { font-size: 12.5px; background: var(--bg2); border: 2px solid var(--line); border-radius: 10px; padding: 6px 9px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; white-space: pre-line; }
+.tile.ask { background: var(--warn-bg); }
+.tile.ask .em { animation: wiggle 1.2s infinite; }
+
+/* the question / plan / permission a session is waiting on */
+.askbox { border: 3px solid var(--bad); border-radius: 14px; background: var(--card); padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.askbox .ctx { font-size: 12px; color: var(--muted); white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; border-left: 3px solid var(--soft); padding-left: 8px; }
+.askq .qh { font: 700 11px var(--round); text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+.askq .qq { font: 700 14px/1.35 var(--round); margin: 2px 0 6px; }
+.askq .qo { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 6px; padding: 5px 8px; border: 2px solid color-mix(in srgb, var(--line) 25%, transparent); border-radius: 10px; margin-top: 4px; font-size: 12.5px; }
+.askq .qo .dot { width: 14px; height: 14px; border: 2px solid var(--line); border-radius: 50%; margin-top: 2px; }
+.askq.multi .qo .dot { border-radius: 4px; }
+.askq .qo.rec { border-color: var(--ok); background: var(--ok-bg); }
+.askq .qo b { font-family: var(--round); }
+.askq .qo .qd { color: var(--muted); font-size: 12px; }
+.askq + .askq { border-top: 2px dashed color-mix(in srgb, var(--line) 30%, transparent); padding-top: 10px; }
+.askbox .plan { font: 12px/1.45 var(--mono); white-space: pre-wrap; max-height: 220px; overflow: auto; background: var(--soft); border-radius: 10px; padding: 8px; }
+.askbox .perm { font: 12px var(--mono); background: var(--soft); border-radius: 10px; padding: 6px 8px; word-break: break-all; }
+.answerbtn { align-self: flex-start; font: 700 13px var(--round); border: 2.5px solid var(--line); border-radius: 12px; background: var(--accent); color: #fff; padding: 6px 14px; cursor: pointer; box-shadow: var(--shadow-sm); }
+.answerbtn:hover { transform: translate(-1px, -1px); }
+.yt .ylabel { font: 700 12px var(--round); text-transform: uppercase; letter-spacing: .06em; margin: 4px 4px 8px; color: var(--muted); }
+.yt .ylabel.red { color: var(--bad); }
+.stage.wide { column-width: 600px; }
+
+.askmini { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; border: 2px dashed var(--bad); border-radius: 10px; padding: 5px 8px; background: var(--card); cursor: pointer; }
+.askmini:hover { background: var(--bad-bg); }
+.askmini .qh { font: 700 11px var(--round); border: 2px solid var(--line); border-radius: 99px; padding: 0 7px; background: var(--soft); }
+.askmini .more { margin-left: auto; font: 700 11px var(--round); color: var(--accent); }
+.sc.blocked.later { animation: none; box-shadow: 5px 5px 0 color-mix(in srgb, var(--bad) 45%, var(--card)); }
+
+/* nap room */
+.naps { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.nap { background: var(--card); border: 2.5px solid var(--line); border-radius: 16px; padding: 10px 12px; cursor: pointer; display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 10px; align-items: center; box-shadow: var(--shadow-sm); min-width: 0; }
+.nap:hover { transform: translate(-1px, -1px); }
+.nap .mascot { width: 40px; height: 40px; }
+.nap .t { font: 600 13px var(--round); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nap .l { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* legend */
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 4px; align-items: center; }
+
+/* ---------- drawer ---------- */
+#drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(660px, 100vw); background: var(--bg); border-left: 3px solid var(--line);
+  transform: translateX(105%); transition: transform .2s cubic-bezier(.3,1.4,.6,1); z-index: 10; display: flex; flex-direction: column; }
+#drawer.open { transform: none; box-shadow: -8px 0 0 color-mix(in srgb, var(--line) 25%, transparent); }
+.dhead { padding: 14px 16px; border-bottom: 3px solid var(--line); display: flex; gap: 12px; align-items: flex-start; background: var(--card); }
+.dhead h2 { font: 700 17px var(--round); margin: 0; }
+.close { margin-left: auto; font: 700 16px var(--round); border: 2.5px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 0 10px; cursor: pointer; box-shadow: var(--shadow-sm); }
+.dbody { overflow: auto; padding: 14px 16px 40px; flex: 1; }
+.prompt { white-space: pre-wrap; font-size: 12px; background: var(--card); border: 2.5px solid var(--line); border-radius: 12px; padding: 10px; max-height: 220px; overflow: auto; }
+.ev { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; margin: 8px 0; align-items: start; }
+.ev .ei { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 14px; background: var(--card); }
+.ev .eb { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: 12.5px; min-width: 0; }
+.ev .eh { display: flex; gap: 8px; font: 600 11px var(--round); color: var(--muted); margin-bottom: 2px; }
+.ev .body { white-space: pre-wrap; word-break: break-word; }
+.ev.text .eb { background: var(--bg2); }
+.ev.user .eb { background: var(--warn-bg); }
+.ev.result .eb { border-style: dashed; color: var(--muted); }
+.ev.result .body { max-height: 3.2em; overflow: hidden; }
+.ev.error .eb { background: var(--bad-bg); color: var(--bad); }
+
+/* goals tab bits */
+.btn { font: 600 13px var(--round); border: 2.5px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 3px 12px; cursor: pointer; box-shadow: var(--shadow-sm); margin-top: 6px; }
+.btn:hover { background: var(--bg2); }
+.wtable { margin-top: 10px; display: grid; gap: 10px; }
+.wrow { display: grid; grid-template-columns: 240px 260px minmax(0,1fr); gap: 14px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px; background: var(--soft); font-size: 13px; }
+@media (max-width: 900px) { .wrow { grid-template-columns: minmax(0,1fr); gap: 4px; } }
+.explain { font-size: 13px; color: var(--muted); }
+.explain b { color: var(--ink); }
+.goal { border: 2.5px solid var(--line); border-radius: 16px; padding: 10px 12px; margin-top: 12px; background: var(--card); }
+.goal.old { opacity: .7; }
+.verdict { font-size: 13px; margin-top: 6px; white-space: pre-wrap; }
+.turn { display: grid; grid-template-columns: 70px 140px minmax(0,1fr); gap: 8px; padding: 6px 0; border-bottom: 2px dotted color-mix(in srgb, var(--line) 30%, transparent); font-size: 12px; align-items: start; }
+.turn .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+.turn .body { white-space: pre-wrap; word-break: break-word; }
+.judged { margin-top: 4px; color: var(--muted); background: var(--soft); border-radius: 10px; padding: 6px 8px; white-space: pre-wrap; }
+
+@media (max-width: 640px) {
+  header, main { padding-left: 16px; padding-right: 16px; }
+  .bubble { margin-left: 10px; }
+  .turn { grid-template-columns: 60px minmax(0,1fr); } .turn .body { grid-column: 1 / -1; }
+}
+.wfnow { margin-top: 10px; padding: 8px 12px; border: 2.5px solid var(--line); border-radius: 12px; background: var(--run-bg); font-size: 13px; }
+.mchip { font: 700 11px var(--round); border: 2px solid var(--line); border-radius: 99px; padding: 0 8px; white-space: nowrap; color: #24203a; background: #e4dff0; display: inline-block; }
+.mchip.sm { font-size: 10.5px; padding: 0 6px; border-width: 1.5px; }
+.m-opus { background: #d9ccff; } .m-sonnet { background: #cfe3ff; } .m-haiku { background: #d4f7dc; } .m-fable { background: #ffe0c2; }
+.amodel { margin-top: 4px; }
+/* goals page */
+.howto .strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.panel { border: 2.5px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--bg2); font-size: 13px; }
+.panel .pe { font-size: 24px; margin-bottom: 4px; } .panel b { font-family: var(--round); }
+.gcard.g-you { box-shadow: 6px 6px 0 var(--warn); }
+.gcard.g-done { box-shadow: 6px 6px 0 var(--ok); }
+.gcard.g-old { opacity: .75; }
+.gwant { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-top: 10px; }
+.gwant .k, .gline .k { font: 700 12px var(--round); color: var(--muted); min-width: 86px; flex: none; }
+.story { display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 10px; margin-top: 10px; padding: 10px 12px; border: 2.5px solid var(--line); border-radius: 14px; background: var(--soft); }
+.g-you .story { background: var(--warn-bg); } .g-done .story { background: var(--ok-bg); } .g-work .story { background: var(--run-bg); }
+.sicon { font-size: 30px; line-height: 1; }
+.shd { font: 600 15px/1.35 var(--round); }
+.todo { margin-top: 6px; font-size: 13.5px; }
+.gline { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; font-size: 13px; }
+.gline > span:last-child { min-width: 0; }
+.prs { display: flex; gap: 6px; flex-wrap: wrap; }
+.prc { text-decoration: none; color: #24203a; }
+.prc.ok { --chip: #caffbf; } .prc.run { --chip: #a0c4ff; } .prc.bad { --chip: #ffadad; } .prc.shut { --chip: #e4dff0; }
+details.sect > summary { font: 700 16px var(--round); color: var(--ink); margin: 4px 0 10px; }
+details.sect > .card { margin-bottom: 14px; }
+.bgline { margin-top: 10px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.s-watching { color: #8a4fff; background: #efe6ff; }
+/* sound + toasts */
+.sndbtn { font: 600 13px var(--round); border: 2.5px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 4px 12px; cursor: pointer; box-shadow: var(--shadow-sm); }
+.sndbtn.muted { background: var(--soft); color: var(--muted); }
+.sndbtn.locked { background: var(--warn-bg); animation: wiggle 1.2s infinite; }
+#toasts { position: fixed; left: 16px; bottom: 16px; z-index: 20; display: flex; flex-direction: column-reverse; gap: 8px; max-width: min(420px, calc(100vw - 32px)); pointer-events: none; }
+.toast { pointer-events: auto; cursor: pointer; background: var(--card); border: 2.5px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 8px 12px;
+  display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 8px; align-items: center; font-size: 13px; animation: pop .25s cubic-bezier(.3,1.6,.6,1); }
+.toast .ti { font-size: 22px; } .toast .tt { overflow: hidden; text-overflow: ellipsis; } .toast .ts { font-size: 11px; color: var(--muted); }
+.toast.good { background: color-mix(in srgb, var(--ok-bg) 70%, var(--card)); } .toast.bad { background: color-mix(in srgb, var(--bad-bg) 70%, var(--card)); }
+.toast.go { background: color-mix(in srgb, var(--run-bg) 70%, var(--card)); }
+#bell { position: relative; }
+#bell.has { background: var(--warn-bg); }
+#bell .cnt { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 99px; background: var(--bad); color: #fff; border: 2px solid var(--line); font-size: 11px; line-height: 16px; }
+.card.marked, .nap.marked { outline: 4px solid var(--warn); outline-offset: 3px; }
+.flash { animation: flash 1.2s 2; }
+@keyframes flash { 50% { outline: 6px solid var(--accent); outline-offset: 6px; transform: scale(1.01); } }
+.chg { display: inline-flex; gap: 4px; align-items: center; font: 700 12px var(--round); border: 2.5px solid var(--line); border-radius: 99px;
+  padding: 2px 10px; background: var(--warn-bg); color: var(--ink); box-shadow: var(--shadow-sm); margin-bottom: 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chg.met, .chg.done { background: var(--ok-bg); } .chg.failed, .chg.notmet { background: var(--bad-bg); } .chg.start { background: var(--run-bg); }
+.card > .chg { position: absolute; top: -16px; left: 20px; margin: 0; animation: pop .3s; }
+.ext { font-size: 14px; color: var(--muted); }
+.stitle:hover .ext { color: var(--accent); }
+.mini { font-size: 14px; line-height: 1; border: 2px solid var(--line); background: var(--card); border-radius: 8px; padding: 3px 5px; cursor: pointer; box-shadow: var(--shadow-sm); }
+.mini:hover { background: var(--bg2); }
+.mini { font: 600 12px var(--round); color: var(--ink); }
+.openbtn { font: 700 12px var(--round); color: #fff; background: #2f80ff; border: 2px solid var(--line); border-radius: 8px; padding: 3px 10px; cursor: pointer; box-shadow: var(--shadow-sm); white-space: nowrap; }
+.openbtn:hover { transform: translate(-1px, -1px); background: #1f6fe8; }
+.nap-tr { font-size: 11px !important; }
+.nap { position: relative; }
+.nap-tr { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 2px 4px; opacity: 0; }
+.nap:hover .nap-tr { opacity: 1; }
+.nap .chg { font-size: 11px; padding: 0 8px; margin-bottom: 2px; box-shadow: none; }
+.logrow { display: grid; grid-template-columns: 30px minmax(0,1fr); gap: 8px; align-items: center; padding: 8px 10px; margin-bottom: 8px; cursor: pointer;
+  background: var(--card); border: 2.5px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-sm); font-size: 13px; }
+.logrow:hover { transform: translate(-1px, -1px); }
+.logrow.seen { opacity: .55; box-shadow: none; }
+.logrow.met, .logrow.done { background: color-mix(in srgb, var(--ok-bg) 70%, var(--card)); }
+.logrow.failed, .logrow.notmet { background: color-mix(in srgb, var(--bad-bg) 70%, var(--card)); }
+.logrow .ti { font-size: 20px; } .logrow .ts { font-size: 11px; color: var(--muted); }
+.toast.bye { opacity: 0; transform: translateX(-20px); transition: all .3s; }
+@keyframes pop { from { transform: scale(.6) translateY(20px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span id="logo"></span><div><h1>Claude Crew</h1><small>who is doing what, right now</small></div></div>
+  <div class="tabs"><button data-tab="sessions">🎬 Sessions</button><button data-tab="goals">🏆 Goals</button></div>
+  <div class="spacer"></div>
+  <button class="sndbtn" id="bell" title="What happened: every change since you opened the page"></button>
+  <button class="sndbtn" id="mute"></button>
+  <button class="viewbtn" id="viewBtn" title="Switch between the board (all sessions side by side) and the detailed view"></button>
+  <label class="tog"><input type="checkbox" id="hideIdle"> Hide nap room</label>
+  <label class="tog"><input type="checkbox" id="showDone"> Show finished agents</label>
+  <span class="upd" id="upd"><span class="heart">💓</span><span id="updt">connecting…</span></span>
+</header>
+<main id="root"><div class="empty"><span class="big">🐣</span>Waking the crew up…</div></main>
+
+<div id="toasts"></div>
+<aside id="drawer">
+  <div class="dhead"><div id="dtitle"></div><button class="close" id="dclose" title="Close">✕</button></div>
+  <div class="dbody" id="dbody"></div>
+</aside>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+const msAgo = (ms) => ms ? Math.max(0, Date.now() - (typeof ms === 'string' ? Date.parse(ms) : ms)) : Infinity;
+function ago(ms) {
+  if (!ms) return '';
+  const s = msAgo(ms) / 1000;
+  if (s < 60) return Math.floor(s) + 's';
+  if (s < 3600) return Math.floor(s / 60) + 'm';
+  if (s < 86400) return Math.floor(s / 3600) + 'h';
+  return Math.floor(s / 86400) + 'd';
+}
+const dur = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : (m / 60).toFixed(1) + ' h'; };
+const clock = (t) => t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+const shortCwd = (p) => (p || '').replace(/^\/Users\/[^/]+/, '~').replace(/Library\/Application Support\/Claude\/scratch-workspaces\/[^/]+\/[^/]+\//, 'scratch/');
+const project = (p) => /Application Support\/Claude\/scratch-workspaces\//.test(p || '') ? 'Claude app' : (p || '').split('/').filter(Boolean).pop() || 'home';
+const isDesk = (s) => s && s.entrypoint === 'claude-desktop';
+const appName = (s) => isDesk(s) ? 'the Claude app' : 'VS Code';
+const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// ---------- characters ----------
+const PASTELS = ['#ffd6a5', '#caffbf', '#9bf6ff', '#bdb2ff', '#ffc6ff', '#fdffb6', '#a0c4ff', '#ffadad', '#b9fbc0', '#f1c0e8'];
+const CAST = {
+  'senior-product': { e: '🦉', n: 'Owl the PM', bg: '#fdffb6' },
+  'team-lead': { e: '🦁', n: 'Leo the Lead', bg: '#ffd6a5' },
+  'senior-developer': { e: '🦊', n: 'Fox the Dev', bg: '#ffadad' },
+  'senior-qa': { e: '🕵️', n: 'Detective QA', bg: '#bdb2ff' },
+  'Explore': { e: '🐿️', n: 'Scout', bg: '#caffbf' },
+  'web-fetch': { e: '🐕', n: 'Fetch Dog', bg: '#9bf6ff' },
+  'plan-executor': { e: '🐝', n: 'Busy Bee', bg: '#fdffb6' },
+  'workflow-subagent': { e: '🐧', n: 'Penguin', bg: '#a0c4ff' },
+  'Plan': { e: '🐢', n: 'Planner Turtle', bg: '#b9fbc0' },
+  'general-purpose': { e: '🤖', n: 'Robo', bg: '#a0c4ff' },
+  'claude': { e: '🐱', n: 'Claude Cat', bg: '#ffc6ff' },
+  'zoodo': { e: '🦓', n: 'Zoodo', bg: '#f1c0e8' },
+  'claude-code-guide': { e: '📚', n: 'Guide', bg: '#caffbf' },
+};
+const SPARE = ['🐨', '🐯', '🐰', '🐹', '🐻', '🐮', '🐷', '🐙', '🦄', '🐳', '🦔', '🦦'];
+function who(a) {
+  const c = CAST[a.type] || { e: SPARE[hash(a.type) % SPARE.length], n: a.type, bg: PASTELS[hash(a.type) % PASTELS.length] };
+  // two devs side by side get different animals
+  if (a.type === 'senior-developer' && /^dev2\b/i.test(a.description || '')) return { e: '🐼', n: 'Panda the Dev', bg: '#caffbf' };
+  return c;
+}
+const MOOD = { running: '⚡', done: '✅', failed: '💥', stale: '😴', stopped: '🛑', replaced: '♻️', waiting: '⏳' };
+const MOOD_TXT = { running: 'working', done: 'done', failed: 'failed', stale: 'quiet for 15+ min', stopped: 'stopped', replaced: 'replaced by a retry' };
+
+const TOOLS = { Bash: '💻', Read: '📖', Edit: '✏️', Write: '📝', MultiEdit: '✏️', Grep: '🔎', Glob: '🗂️', Agent: '👯', Task: '👯',
+  Workflow: '🏭', WebFetch: '🌐', WebSearch: '🌍', TodoWrite: '✅', Skill: '🎓', SendMessage: '📨', TaskStop: '🛑', Monitor: '👀',
+  NotebookEdit: '📓', AskUserQuestion: '🙋', ToolSearch: '🧰', Artifact: '🎨', ScheduleWakeup: '⏰' };
+const toolIcon = (n) => n ? (TOOLS[n] || (n.startsWith('mcp__') ? '🔌' : '🔧')) : '💬';
+const toolName = (n) => n && n.startsWith('mcp__') ? n.split('__').slice(-1)[0] : n;
+
+const PHASE_ICON = [[/product|spec|criteria/i, '📋'], [/plan|design|split/i, '🗺️'], [/build|dev|implement|code/i, '🔨'], [/qa|test|verify|review|check/i, '🔍'],
+  [/ship|deploy|pr|release/i, '🚀'], [/sign|approve|final/i, '✍️'], [/research|explore|scan/i, '🔭'], [/fix/i, '🩹'], [/write|draft/i, '✏️']];
+const phaseIcon = (p) => (PHASE_ICON.find(([r]) => r.test(p)) || [, '📍'])[1];
+
+function freshness(ms) {
+  const m = msAgo(ms) / 60000;
+  if (m < 1) return ['f0', 'just now'];
+  if (m < 5) return ['f0', ago(ms) + ' ago'];
+  if (m < 15) return ['f1', ago(ms) + ' ago'];
+  if (m < 120) return ['f2', ago(ms) + ' ago'];
+  return ['f3', ago(ms) + ' ago'];
+}
+const freshPill = (ms, label = '✍️') => { if (!ms) return ''; const [c, t] = freshness(ms); return `<span class="fresh ${c}" title="last write to the transcript">${label} ${t}</span>`; };
+
+// Claude-ish blob mascot. busy = eyes open + sweat; idle = sleeping.
+function mascot(busy, color, size = 62) {
+  const eyes = busy
+    ? `<circle cx="24" cy="30" r="4.5" fill="#24203a"/><circle cx="40" cy="30" r="4.5" fill="#24203a"/><circle cx="25.5" cy="28.5" r="1.5" fill="#fff"/><circle cx="41.5" cy="28.5" r="1.5" fill="#fff"/>
+       <path d="M26 40 Q32 45 38 40" stroke="#24203a" stroke-width="3" fill="none" stroke-linecap="round"/>
+       <path d="M50 14 q3 5 0 8 q-3 -3 0 -8z" fill="#6ec3ff" stroke="#24203a" stroke-width="1.5"/>`
+    : `<path d="M19 31 q5 4 10 0" stroke="#24203a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M35 31 q5 4 10 0" stroke="#24203a" stroke-width="3" fill="none" stroke-linecap="round"/>
+       <ellipse cx="32" cy="42" rx="3" ry="2.2" fill="#24203a"/>
+       <text class="zzz" x="48" y="14">z</text>`;
+  return `<svg class="mascot ${busy ? 'busy' : 'sleep'}" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M32 6 C48 6 58 16 58 32 C58 50 47 58 32 58 C17 58 6 50 6 32 C6 16 16 6 32 6Z" fill="${color}" stroke="#24203a" stroke-width="3"/>
+    <circle cx="17" cy="38" r="4" fill="#ff8fa3" opacity=".6"/><circle cx="47" cy="38" r="4" fill="#ff8fa3" opacity=".6"/>${eyes}</svg>`;
+}
+// "claude-opus-5-5" -> "Opus 5.5"; colour per model family
+function modelName(m) {
+  if (!m) return '';
+  const x = String(m).replace(/^(us\.|eu\.)?anthropic\./, '').replace(/^claude-/, '').replace(/\[.*\]$/, '').replace(/-\d{8}.*$/, '');
+  const mm = x.match(/^([a-z]+)-(\d+)(?:-(\d+))?/);
+  return mm ? mm[1][0].toUpperCase() + mm[1].slice(1) + ' ' + mm[2] + (mm[3] ? '.' + mm[3] : '') : x;
+}
+function modelChip(o, small) {
+  if (!o || !o.model) return '';
+  const fam = (String(o.model).match(/opus|sonnet|haiku|fable/) || ['other'])[0];
+  return `<span class="mchip m-${fam}${small ? ' sm' : ''}" title="model ${esc(o.model)}${o.effort ? ', effort ' + esc(o.effort) : ''}">🧠 ${esc(modelName(o.model))}${o.effort ? ` · ${esc(o.effort)}` : ''}</span>`;
+}
+const projColor = (cwd) => PASTELS[hash(project(cwd)) % PASTELS.length];
+
+function nowHtml(n) {
+  if (!n) return '';
+  return n.kind === 'tool' ? `<span class="tool">${esc(toolName(n.name))}</span>${esc(n.detail)}` : `<span class="tool">says</span>${esc(n.detail.split('\n')[0])}`;
+}
+
+let data = null, openFile = null, openLabel = '';
+let needYou = 0;
+// sessionId -> the ask's time when you pressed Later; a newer ask opens again
+let later = store.get('later', {});
+const askKey = (s) => (s.ask && s.ask.t) || s.statusAt || 0;
+const isLater = (s) => later[s.sessionId] && later[s.sessionId] === askKey(s);
+function setLater(id, on) { const s = data.sessions.find((x) => x.sessionId === id); if (!s) return;
+  if (on) later[id] = askKey(s); else delete later[id]; store.set('later', later); render(); }
+let view = store.get('view', 'board');
+// sessionId -> statusAt when you hid it; it comes back when it finishes again (newer statusAt)
+let dismissed = store.get('dismissed', {});
+const turnAt = (s) => s.statusAt || s.updated || 0;
+const isHidden = (s) => dismissed[s.sessionId] && dismissed[s.sessionId] >= turnAt(s);
+function dismiss(ids) { for (const s of data.sessions) if (ids.includes(s.sessionId)) dismissed[s.sessionId] = turnAt(s);
+  const cut = Date.now() - 3 * 86400000; for (const k in dismissed) if (dismissed[k] < cut) delete dismissed[k];
+  store.set('dismissed', dismissed); render(); }
+const paintView = () => { $('viewBtn').textContent = view === 'board' ? '🧩 Board view' : '📜 Detailed view'; };
+paintView();
+$('viewBtn').onclick = () => { view = view === 'board' ? 'detailed' : 'board'; store.set('view', view); paintView(); render(); };
+$('hideIdle').checked = store.get('hideIdle', false);
+$('showDone').checked = store.get('showDone', false);
+$('hideIdle').onchange = (e) => { store.set('hideIdle', e.target.checked); render(); };
+$('showDone').onchange = (e) => { store.set('showDone', e.target.checked); render(); };
+$('logo').innerHTML = mascot(true, '#ffb38a', 44);
+
+function isActive(a) { return a.status === 'running' || a.status === 'stale'; }
+
+function agentCard(a) {
+  const c = who(a);
+  const active = isActive(a);
+  const doing = active
+    ? `<div class="adoing" title="${esc(a.now ? a.now.detail : '')}">${a.now ? `${toolIcon(a.now.kind === 'tool' ? a.now.name : null)} ${nowHtml(a.now)}` : '<span class="dots">warming up</span>'}</div>`
+    : '';
+  return `<div class="agent ${esc(a.status)}" data-file="${esc(a.file)}" data-label="${esc(c.e + ' ' + a.type + ' · ' + a.description)}" style="--avbg:${c.bg}">
+    <div class="av" title="${esc(a.type)}">${c.e}<span class="mood" title="${esc(MOOD_TXT[a.status] || a.status)}">${MOOD[a.status] || '❔'}</span></div>
+    <div style="min-width:0">
+      <div class="atop"><span class="aname" title="${esc(a.type)}">${esc(c.n)}</span><span class="astat">${esc(MOOD_TXT[a.status] || a.status)}</span><span class="ago" title="last write">${ago(a.updated)}</span></div>
+      <div class="adesc" title="${esc(a.description)}">${esc(a.description || a.type)}</div>
+      <div class="amodel">${modelChip(a, true)}</div>
+      ${doing}${a.error ? `<div class="aerr" title="${esc(a.error)}">💥 ${esc(a.error)}</div>` : ''}
+    </div></div>`;
+}
+
+function workflowHtml(w, showDone) {
+  const byPhase = new Map();
+  for (const a of w.agents) { if (a.status === 'replaced' && !showDone) continue; const p = a.phase || '—'; if (!byPhase.has(p)) byPhase.set(p, []); byPhase.get(p).push(a); }
+  const order = [...w.phases, ...[...byPhase.keys()].filter((p) => !w.phases.includes(p))];
+  const lastWithAgents = Math.max(-1, ...order.map((p, i) => byPhase.has(p) ? i : -1));
+  const stops = order.map((p, i) => {
+    const as = byPhase.get(p) || [];
+    let cls = 'todo';
+    if (as.some(isActive)) cls = 'current';
+    else if (as.length && as.some((a) => a.status === 'failed') && !as.some((a) => a.status === 'done')) cls = 'failed';
+    else if (as.length && (i < lastWithAgents || w.status === 'completed')) cls = 'done';
+    else if (as.length) cls = w.status === 'running' ? 'current' : 'done';
+    const icon = cls === 'done' ? '✅' : cls === 'failed' ? '💥' : phaseIcon(p);
+    const runners = cls === 'current' ? as.filter(isActive).slice(0, 3).map((a) => who(a).e).join('') : '';
+    return `<div class="stop ${cls}" title="${esc(p)}: ${as.length} agent${as.length === 1 ? '' : 's'}">
+      ${runners ? `<span class="runner">${runners}</span>` : ''}
+      <div class="st">${icon}${as.length ? `<span class="badge">${as.length}</span>` : ''}</div>
+      <div class="pn">${i + 1}. ${esc(p)}</div></div>`;
+  }).join('');
+  const counted = w.agents.filter((a) => a.status !== 'replaced');
+  const doneN = counted.filter((a) => a.status === 'done').length;
+  const pct = w.status === 'completed' ? 100 : counted.length ? Math.round(doneN / counted.length * 100) : 0;
+  const groups = order.filter((p) => byPhase.has(p)).map((p) => {
+    const as = byPhase.get(p).filter((a) => showDone || isActive(a) || (w.status !== 'completed' && a.status !== 'replaced'));
+    if (!as.length) return '';
+    as.sort((a, b) => (isActive(b) ? 1 : 0) - (isActive(a) ? 1 : 0));
+    return `<div class="phgroup"><div class="phlabel">${phaseIcon(p)} ${esc(p)}</div><div class="crew">${as.map(agentCard).join('')}</div></div>`;
+  }).join('');
+  const running = w.agents.filter(isActive).length;
+  const facts = [
+    `👥 ${w.agents.length} agents${running ? `, ${running} working` : ''}`,
+    w.durationMs ? `⏱️ ${dur(w.durationMs)}` : (w.startTime ? `⏱️ started ${ago(w.startTime)} ago` : ''),
+    w.totalTokens ? `🪙 ${Math.round(w.totalTokens / 1000)}k tokens` : '',
+  ].filter(Boolean).map((f) => `<span class="fact">${esc(f)}</span>`).join('') + (() => {
+    const mix = new Map();
+    for (const a of counted) if (a.model) { const k = modelName(a.model); mix.set(k, (mix.get(k) || 0) + 1); }
+    return mix.size ? `<span class="fact">🧠 ${[...mix].map(([k, n]) => `${n}× ${esc(k)}`).join(', ')}</span>` : '';
+  })();
+  const body = (w.status === 'completed' && !showDone)
+    ? `<details><summary>Show the ${w.agents.length} agents</summary><div class="crew" style="margin-top:8px">${w.agents.map(agentCard).join('')}</div></details>`
+    : groups;
+  const wfIcon = { running: '🏭', completed: '🎉', failed: '💥', killed: '🪦', waiting: '⏳', stopped: '🛑' }[w.status] || '🏭';
+  return `<div class="wf ${esc(w.status)}">
+    <div class="wfhead"><span style="font-size:22px">${wfIcon}</span><span class="wfname">${esc(w.name)}</span>
+      <span class="pill s-${esc(w.status)}">${esc(w.status)}</span><span class="meta mono">${esc(w.runId)}</span></div>
+    <div class="facts">${facts}</div>
+    ${w.earlier ? `<div class="note warn">♻️ Resumed: an earlier attempt of this run ${esc(w.earlier.status)} ${ago(w.earlier.at)} ago${w.earlier.error ? ` (${esc(w.earlier.error)})` : ''}. Finished steps were reused, the rest is running again.</div>` : ''}
+    ${w.agents.some(isActive) ? `<div class="wfnow"><b>🏃 Right now:</b> ${w.agents.filter(isActive).map((a) => `${who(a).e} <b>${esc(who(a).n)}</b> is on “${esc(a.description)}”${a.now ? ` → ${toolIcon(a.now.kind === 'tool' ? a.now.name : null)} ${esc(a.now.kind === 'tool' ? toolName(a.now.name) + ': ' : '')}${esc((a.now.detail || '').split('\n')[0].slice(0, 140))}` : ''}`).join('<br>')}</div>` : ''}
+    ${w.args?.goal ? `<div class="meta" style="margin-top:4px">🎯 ${esc(w.args.goal)}</div>` : ''}
+    ${counted.length ? `<div class="prog" title="${doneN} of ${counted.length} agents done"><i style="width:${pct}%"></i><span>${doneN}/${counted.length} done · ${pct}%</span></div>` : ''}
+    ${stops ? `<div class="track">${stops}</div>` : ''}
+    ${body}
+    ${w.logs?.length ? `<div class="logs">${w.logs.map(esc).join('<br>')}</div>` : ''}
+  </div>`;
+}
+
+function sessionHtml(s, showDone) {
+  const activeWf = s.workflows.filter((w) => w.status === 'running' || w.status === 'waiting');
+  const oldWf = s.workflows.filter((w) => !activeWf.includes(w));
+  const runningAgents = s.agents.filter(isActive);
+  const doneAgents = s.agents.filter((a) => !isActive(a));
+  const busy = s.status === 'busy';
+  const nowIcon = s.now ? toolIcon(s.now.kind === 'tool' ? s.now.name : null) : '';
+  return `<section class="card ${busy ? 'busy' : ''} ${marks.has(s.sessionId) ? 'marked' : ''}" id="sess-${esc(s.sessionId)}" data-sid="${esc(s.sessionId)}">
+    ${markHtml(s.sessionId)}
+    <div class="shead">
+      ${mascot(busy, projColor(s.cwd))}
+      <div style="min-width:0;flex:1">
+        <div class="shead" style="gap:8px">
+          <span class="stitle" data-open="${esc(s.sessionId)}" title="Open this session in VS Code">${esc(s.title)} <span class="ext">↗</span></span>
+          <button class="openbtn" data-open="${esc(s.sessionId)}" title="Open this session in ${appName(s)}">↗ Open in ${isDesk(s) ? 'Claude app' : 'VS Code'}</button>
+          <button class="mini" data-file="${esc(s.file || '')}" data-label="${esc(s.title)}" title="Read the transcript here">📜 Transcript</button>
+          ${busy ? '<span class="pill s-busy">⚡ busy</span>' : s.background?.length ? '<span class="pill s-watching" title="Claude ended its turn but left background work running">👀 watching</span>' : '<span class="pill s-idle">💤 idle</span>'}
+          <span class="chip" style="--chip:${projColor(s.cwd)}" title="${esc(s.cwd)}">📁 ${esc(project(s.cwd))}</span>
+          ${freshPill(s.updated)}
+        </div>
+        <div class="facts"><span class="fact mono" title="${esc(s.cwd)}">${esc(shortCwd(s.cwd))}</span>
+          ${modelChip(s)}<span class="fact">🕐 started ${ago(s.startedAt)} ago</span><span class="fact">🖥️ ${esc(s.entrypoint || s.kind || '')}</span><span class="fact">pid ${s.pid}</span></div>
+      </div>
+    </div>
+    ${s.now ? `<div class="bubble ${busy ? 'live' : ''}" title="${esc(s.now.detail)}"><span class="ico">${nowIcon}</span><span class="k">${busy ? 'now' : 'last'}</span><span class="v">${nowHtml(s.now)}</span></div>` : ''}
+    ${s.background?.length ? `<div class="bgline"><span class="k meta">👀 In the background</span>${s.background.map((b) => `<span class="chip" title="${esc(b)}">${toolIcon(b.split(':')[0])} ${esc(b.replace(/^[^:]+:\s*/, '').slice(0, 90))}</span>`).join('')}
+      <span class="meta">Claude finished its turn and will wake up when ${s.background.length > 1 ? 'these finish' : 'this finishes'}.</span></div>` : ''}
+    ${s.prs?.length ? `<div style="margin-top:12px">${prsHtml(s, true)}</div>` : ''}
+    ${goalLineHtml(s)}
+    ${activeWf.map((w) => workflowHtml(w, showDone)).join('')}
+    ${runningAgents.length ? `<div class="phgroup" style="margin-top:16px"><div class="phlabel">👯 Helpers on the job</div><div class="crew">${runningAgents.map(agentCard).join('')}</div></div>` : ''}
+    ${showDone && oldWf.length ? `<details><summary>📦 ${oldWf.length} earlier workflow run${oldWf.length > 1 ? 's' : ''}</summary>${oldWf.map((w) => workflowHtml(w, showDone)).join('')}</details>` : ''}
+    ${showDone && doneAgents.length ? `<details><summary>✅ ${doneAgents.length} finished helper${doneAgents.length > 1 ? 's' : ''}</summary><div class="crew" style="margin-top:8px">${doneAgents.map(agentCard).join('')}</div></details>` : ''}
+  </section>`;
+}
+
+function napHtml(s) {
+  const last = s.now ? (s.now.kind === 'tool' ? `${toolIcon(s.now.name)} ${toolName(s.now.name)}: ${s.now.detail}` : `💬 ${s.now.detail.split('\n')[0]}`) : 'nothing yet';
+  const wfDone = s.workflows.filter((w) => w.status === 'completed').length;
+  return `<div class="nap ${marks.has(s.sessionId) ? 'marked' : ''}" id="sess-${esc(s.sessionId)}" data-sid="${esc(s.sessionId)}" data-open="${esc(s.sessionId)}" title="${esc(s.title + '\n' + last + '\nClick to open in VS Code')}">
+    <button class="mini nap-tr" data-file="${esc(s.file || '')}" data-label="${esc(s.title)}" title="Read the transcript here">📜</button>
+    ${mascot(false, projColor(s.cwd), 40)}
+    <div style="min-width:0">${markHtml(s.sessionId)}<div class="t">${esc(s.title)}</div><div class="l">${esc(last)}</div>
+      <div class="l">📁 ${esc(project(s.cwd))} · 💤 ${ago(s.updated)}${wfDone ? ` · 🎉 ${wfDone} wf` : ''}${s.agents.length ? ` · 👯 ${s.agents.length}` : ''}${s.prs?.length ? ` · 🔀 ${s.prs.length}` : ''}</div></div></div>`;
+}
+
+// ---------- goals ----------
+let tab = location.hash === '#goals' ? 'goals' : location.hash === '#sessions' ? 'sessions' : store.get('tab', 'sessions');
+document.querySelectorAll('.tabs button').forEach((b) => {
+  b.onclick = () => { tab = b.dataset.tab; store.set('tab', tab); render(); };
+});
+const day = (t) => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+// Info: why the goal has not been checked yet. Returns {cls, text} or null.
+function goalNote(g) {
+  if (g.status !== 'active') return null;
+  const last = g.turns[g.turns.length - 1];
+  if (!last) return { cls: 'meta', text: 'Set. The first check runs when Claude ends a turn with no background work running.' };
+  if (last.checked) return null;
+  if (g.waitingOn.length) return { cls: 'info', text: `Check is deferred: ${plural(g.waitingOn.length, 'background task')} still running (${g.waitingOn.join('; ')}). It runs on the first turn end after they finish.` };
+  if (last.deferred) return { cls: 'info', text: 'Last turn end was deferred by background work, which has finished since. The check runs at the next turn end.' };
+  return { cls: 'warn', text: 'Last turn end was not checked and no background work was running. That is unexpected.' };
+}
+
+function turnDots(g) {
+  const shown = g.turns.slice(-24);
+  return shown.map((x) => {
+    const [c, i, t] = x.checked ? (x.met ? ['met', '✓', 'checked, met'] : ['no', '✗', 'checked, not met']) : x.deferred ? ['def', '⏸', 'deferred by background work'] : ['skip', '?', 'not checked'];
+    return `<span class="tk ${c}" title="${clock(x.t)} · ${t}">${i}</span>`;
+  }).join('');
+}
+
+function goalLineHtml(s) {
+  const g = s.goals && s.goals[0];
+  if (!g || g.status !== 'active') return '';
+  const n = goalNote(g);
+  const last = g.lastCheck ? (g.lastCheck.met ? '✅ met' : '❌ not met') : 'no verdict yet';
+  const it = watchFor(s.sessionId);
+  return `<div class="goalbox">
+    <div class="goalrow"><span class="trophy">🏆</span><span class="cond">“${esc(g.condition)}”</span>
+      <span class="meta">checked ${g.checkedTurns} of ${g.turnEnds} turn ends${g.deferredTurns ? `, ${g.deferredTurns} deferred` : ''} · last verdict: ${last}</span></div>
+    ${g.turns.length ? `<div class="turns" title="One dot per turn end: ✓ met, ✗ not met, ⏸ deferred, ? not checked">${turnDots(g)}</div>` : ''}
+    ${g.lastCheck && !g.lastCheck.met ? `<div class="note meta">🧑‍⚖️ ${esc(g.lastCheck.reason.slice(0, 240))}</div>` : ''}
+    ${n ? `<div class="note ${n.cls}">${n.cls === 'warn' ? '⚠️' : '⏳'} ${esc(n.text)}</div>` : ''}
+    ${it ? `<div class="goalrow" style="margin-top:6px"><span>🐕 Watchdog</span>${watchBadge(it)}<span class="meta">${esc(it.reason)}</span></div>` : ''}
+  </div>`;
+}
+
+function turnHtml(x) {
+  const pill = x.checked ? (x.met ? '<span class="pill s-met">✓ checked · met</span>' : '<span class="pill s-failed">✗ checked · not met</span>')
+    : x.deferred ? '<span class="pill s-running">⏸ deferred</span>' : '<span class="pill s-waiting">? not checked</span>';
+  const body = x.checked
+    ? `${esc(x.reason)}${x.judged ? `<details><summary>What Claude said before this check</summary><div class="judged">${esc(x.judged)}</div></details>` : ''}`
+    : x.deferred
+      ? `<span class="meta">Claude ended its turn while ${plural(x.background.length, 'background task')} ran, so the check waits: ${esc(x.background.join('; '))}</span>`
+      : `<span class="meta">Claude ended its turn, no background work was running, and the goal checker did not run. Stop hooks that ran: ${esc(x.hooks.map((h) => h.split('/').pop()).join(', ') || 'none')}</span>`;
+  return `<div class="turn"><span class="t">${clock(x.t)}</span><span>${pill}</span><span class="body">${body}</span></div>`;
+}
+
+function goalHtml(g) {
+  const n = goalNote(g);
+  const old = g.status !== 'active';
+  const v = g.lastCheck;
+  const icon = { active: '🎯', met: '🏆', replaced: '♻️', cleared: '🧹', 'session closed': '🚪' }[g.status] || '🎯';
+  return `<div class="goal ${old ? 'old' : ''}">
+    <div class="goalrow"><span class="trophy">${icon}</span><span class="pill s-${esc(g.status.replace(' ', '-'))}">${esc(g.status)}</span>
+      <span class="cond">“${esc(g.condition)}”</span></div>
+    <div class="meta" style="margin-top:4px">Set ${day(g.setAt)}${g.endedAt ? ` · ended ${day(g.endedAt)}` : ''} ·
+      checked on ${g.checkedTurns} of ${g.turnEnds} turn ends${g.deferredTurns ? ` · ${g.deferredTurns} deferred by background work` : ''}${g.unexplainedSkips ? ` · ${g.unexplainedSkips} skipped with no background work` : ''} · ${plural(g.checks.length, 'verdict')}</div>
+    ${g.turns.length ? `<div class="turns">${turnDots(g)}</div>` : ''}
+    ${n ? `<div class="note ${n.cls}">${esc(n.text)}</div>` : ''}
+    ${v ? `<div class="verdict"><span class="meta">🧑‍⚖️ Latest verdict (${clock(v.t)}, ${v.met ? 'met' : 'not met'}):</span> ${esc(v.reason)}</div>` : ''}
+    ${g.turns.length ? `<details ${old ? '' : 'open'}><summary>Timeline: every time Claude ended a turn</summary>
+      <div class="turn"><span class="t">${clock(g.setAt)}</span><span><span class="pill s-active">🎯 goal set</span></span><span class="body">/goal ${esc(g.condition)}</span></div>
+      ${g.turns.map(turnHtml).join('')}</details>` : ''}
+  </div>`;
+}
+
+// ---------- goal watcher ----------
+const watchFor = (sessionId) => (watch.items || []).find((x) => x.sessionId === sessionId);
+function watchBadge(it) {
+  if (!it) return '';
+  if (it.pending) return `<span class="pill s-running">📣 ping ready · ${esc(it.kind)}</span>`;
+  if (it.action === 'ping') return '<span class="pill s-done">📨 pinged</span>';
+  if (it.action === 'wait') return '<span class="pill s-waiting">⏳ waiting</span>';
+  return '<span class="pill s-idle">😶 no action</span>';
+}
+function prLinks(it) {
+  return it.prs.map((p) => p.error ? `#${p.number} (${esc(p.error)})`
+    : `🔀 <a href="${esc(p.url)}" target="_blank" rel="noopener">#${p.number}</a> ${esc(p.state.toLowerCase())}${p.state === 'OPEN' ? ` · ${p.checks - p.pending.length}/${p.checks} checks done${p.failed.length ? ` · ${p.failed.length} failed` : ''} · ${p.unresolved} unresolved` : ''}`).join('<br>');
+}
+function watcherHtml() {
+  const items = watch.items || [];
+  const rows = items.map((it) => `<div class="wrow">
+      <div><div class="cond">${esc(it.sessionName)}</div><div class="meta">${watchBadge(it)} ${it.lastPing ? `last ping ${ago(it.lastPing.at)} ago` : ''}</div></div>
+      <div class="meta">${prLinks(it) || 'no PR'}</div>
+      <div><div>${esc(it.reason)}</div>${it.note ? `<div class="meta">${esc(it.note)}</div>` : ''}
+        ${it.message ? `<details><summary>Message${it.pending ? ' to send' : ''}</summary><div class="judged">${esc(it.message)}</div>
+          <button class="btn" data-copy="${esc(it.message)}">Copy</button></details>` : ''}</div>
+    </div>`).join('');
+  return `<section class="card">
+    <div class="shead"><span style="font-size:40px">🐕</span><span class="stitle" style="cursor:default">Goal watchdog</span>
+      <span class="meta">sniffs PRs every minute${watch.updatedAt ? ` · last sniff ${ago(watch.updatedAt)} ago` : ''}</span>
+      <span class="spacer"></span><button class="btn" id="testSound" title="Plays the sound you get when a goal is met">🔔 Test sound</button>
+      <button class="btn" id="watchNow">🦴 Check PRs now</button></div>
+    <div class="explain" style="margin-top:8px">When a goal is met and its session goes idle, you hear a sound and get a macOS notification.</div>
+    <div class="explain" style="margin-top:6px">To send the pings, run <code>/loop 2m /goal-watcher</code> in any Claude session.
+      It sends each “ping ready” message to its session and marks it sent. A session gets one ping per PR state, at most every 10 minutes.
+      Rules: wait while the session is busy or checks are running, and for 3 minutes after the last check or review (bots post late).
+      Then ping to fix failed checks or unresolved threads, or, when all is clean, to stop background waits and end the turn so the goal check runs.</div>
+    ${rows ? `<div class="wtable">${rows}</div>` : '<div class="meta" style="margin-top:8px">No live session has an active goal.</div>'}
+  </section>`;
+}
+document.addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-copy]');
+  if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Copied'; } catch { c.textContent = 'Copy failed'; } return; }
+  if (e.target.id === 'testSound') { fetch('/api/notify/test', { method: 'POST' }); return; }
+  if (e.target.id === 'watchNow') {
+    e.target.textContent = '🐕 Sniffing…';
+    try { watch = await (await fetch('/api/watch/refresh', { method: 'POST' })).json(); } catch {}
+    render();
+  }
+});
+
+function tiles(list) {
+  return `<div class="board">${list.map(([em, num, lbl, hot, jump]) => `<div class="tile ${hot && num ? (hot === 'ask' ? 'ask' : 'hot') : ''}"${jump && num ? ` data-jump="${jump}" title="Show them all"` : ''}><span class="em">${em}</span><div><div class="num">${num}</div><div class="lbl">${lbl}</div></div></div>`).join('')}</div>`;
+}
+
+// One plain answer per goal: where it stands, and what (if anything) you need to do.
+// group: you = needs you, work = Claude is on it, done = met, old = replaced / cleared / closed
+function goalStory(gs, g) {
+  const live = (data.sessions || []).find((x) => x.sessionId === gs.sessionId);
+  const it = watchFor(gs.sessionId);
+  let noStreak = 0;
+  for (let i = g.checks.length - 1; i >= 0 && !g.checks[i].met; i--) noStreak++;
+  const nots = noStreak ? ` The judge has said “not yet” ${plural(noStreak, 'time')} in a row.` : '';
+  const pinged = it && !it.pending && it.lastPing ? ` The watchdog already sent this ${ago(it.lastPing.at)} ago.` : '';
+  if (g.status === 'met') return { group: 'done', icon: '🏆', head: 'Done. The judge read the chat and said the goal is met.' };
+  if (g.status !== 'active') return { group: 'old', icon: { replaced: '♻️', cleared: '🧹', 'session closed': '🚪' }[g.status] || '📦',
+    head: { replaced: 'Replaced by a newer /goal in the same session.', cleared: 'Removed with /goal clear.', 'session closed': 'The session was closed before the goal was met.' }[g.status] || g.status };
+  if (it && it.action === 'ping' && it.kind === 'closed') return { group: 'you', icon: '🙋', head: `Stuck. ${it.reason} There is nothing left on the PR for Claude to do, but the judge still says not met, so this goal will not finish by itself.${nots}`,
+    todo: 'If the work is really done, open the session and type /goal clear. If not, copy the message below and send it to the session.' + pinged, msg: it.message };
+  if (it && it.action === 'ping' && it.kind === 'work') return { group: 'you', icon: '🛠️', head: `The PR needs fixes: ${it.reason}`,
+    todo: 'Copy the message below and send it to the session, so Claude fixes these. (Or run /loop 2m /goal-watcher once and it sends these for you.)' + pinged, msg: it.message };
+  if (it && it.action === 'ping' && it.kind === 'ready') return { group: 'you', icon: '👌', head: `The PR looks clean. ${it.reason}`,
+    todo: 'Claude only needs to stop so the judge can check. Send the message below to nudge it.' + pinged, msg: it.message };
+  if (live && live.status === 'busy') return { group: 'work', icon: '⚡', head: `Claude is working on it right now.${nots}` };
+  if (g.waitingOn.length) return { group: 'work', icon: '⏳', head: `Claude is waiting for background work to finish (${g.waitingOn.join('; ')}). The judge checks after that.${nots}` };
+  if (it && it.action === 'wait') return { group: 'work', icon: '⏳', head: `Waiting on the PR: ${it.reason}${nots}` };
+  if (g.lastCheck && !g.lastCheck.met) return { group: 'you', icon: '🙋', head: `Claude stopped, and the judge said “not yet”.${nots} Claude is probably waiting for an answer from you.`,
+    todo: 'Open the session and read its last message.', last: live?.now?.kind === 'text' ? live.now.detail : '' };
+  return { group: 'work', icon: '🕐', head: 'Set, not checked yet. The judge checks the next time Claude stops.' };
+}
+
+function prChips(gs, g) {
+  const it = watchFor(gs.sessionId);
+  if (it && it.prs.length) return it.prs.map((p) => p.error ? `<span class="chip">#${p.number} ?</span>`
+    : `<a class="chip prc ${p.state === 'OPEN' ? (p.failed.length ? 'bad' : p.pending.length ? 'run' : 'ok') : 'shut'}" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.title || '')}">🔀 #${p.number} ${esc(p.state.toLowerCase())}${p.state === 'OPEN'
+      ? ` · ${p.checks - p.pending.length}/${p.checks} checks${p.failed.length ? ` · ${p.failed.length} failed` : ''} · ${p.unresolved} open comments` : ''}</a>`).join('');
+  return (g.prs || []).map((p) => `<a class="chip prc" href="${esc(p.url)}" target="_blank" rel="noopener">🔀 #${p.number}</a>`).join('');
+}
+
+function goalCard(gs, g, st) {
+  const v = g.lastCheck;
+  return `<section class="card gcard g-${st.group}" id="goal-${esc(gs.sessionId)}-${esc(g.setAt)}">
+    <div class="shead">${mascot(gs.alive && (data.sessions || []).some((x) => x.sessionId === gs.sessionId && x.status === 'busy'), PASTELS[hash(gs.project) % PASTELS.length], 44)}
+      <span class="stitle" data-open="${esc(gs.sessionId)}" title="Open this session in VS Code">${esc(gs.title)} <span class="ext">↗</span></span>
+      <button class="openbtn" data-open="${esc(gs.sessionId)}">↗ Open in VS Code</button>
+      <button class="mini" data-file="${esc(gs.file)}" data-label="${esc(gs.title)}">📜 Transcript</button>
+      <span class="pill ${gs.alive ? 's-running' : 's-stopped'}">${gs.alive ? '🟢 session open' : '🚪 session closed'}</span>${freshPill(gs.updated)}</div>
+    <div class="gwant"><span class="k">🎯 Goal</span><span class="cond">“${esc(g.condition)}”</span><span class="meta">set ${day(g.setAt)}${g.endedAt ? ` · ended ${day(g.endedAt)}` : ''}</span></div>
+    <div class="story"><span class="sicon">${st.icon}</span><div style="min-width:0">
+      <div class="shd">${esc(st.head)}</div>
+      ${st.todo ? `<div class="todo">👉 <b>What to do:</b> ${esc(st.todo)}</div>` : ''}
+      ${st.last ? `<div class="judged">💬 Claude's last message: ${esc(st.last.slice(0, 400))}</div>` : ''}
+      ${st.msg ? `<details><summary>The message to send</summary><div class="judged">${esc(st.msg)}</div></details><button class="btn" data-copy="${esc(st.msg)}">📋 Copy message</button>` : ''}
+    </div></div>
+    ${prChips(gs, g) ? `<div class="gline"><span class="k">PRs</span><span class="prs">${prChips(gs, g)}</span></div>` : ''}
+    ${g.turns.length ? `<div class="gline"><span class="k">Every stop</span><span><span class="turns">${turnDots(g)}</span>
+      <span class="meta">Claude stopped ${plural(g.turnEnds, 'time')}. The judge checked ${g.checkedTurns}${g.deferredTurns ? `, waited for background work ${g.deferredTurns}` : ''}${g.unexplainedSkips ? `, skipped ${g.unexplainedSkips} for no clear reason` : ''}.</span></span></div>` : ''}
+    ${v ? `<div class="gline"><span class="k">🧑‍⚖️ Judge</span><span><b>${v.met ? '✓ met' : '✗ not yet'}</b> <span class="meta">(${clock(v.t)})</span> ${esc(v.reason)}</span></div>` : ''}
+    ${g.turns.length ? `<details><summary>Full timeline: every time Claude stopped</summary>
+      <div class="turn"><span class="t">${clock(g.setAt)}</span><span><span class="pill s-active">🎯 goal set</span></span><span class="body">/goal ${esc(g.condition)}</span></div>
+      ${g.turns.map(turnHtml).join('')}</details>` : ''}
+  </section>`;
+}
+
+const GOAL_HOWTO = `<section class="card howto">
+  <div class="sectitle" style="margin:0 0 10px">📖 How a goal works (4 steps)</div>
+  <div class="strip">
+    <div class="panel"><div class="pe">🎯</div><b>1. You set it</b><div>In a session you type <code>/goal &lt;what done looks like&gt;</code>, for example “PR merged with all comments resolved”.</div></div>
+    <div class="panel"><div class="pe">🤖➡️🧑‍⚖️</div><b>2. Claude works, a judge checks</b><div>Each time Claude stops, a judge model reads the chat and decides: is the goal met?</div></div>
+    <div class="panel"><div class="pe">✗ 🔁 &nbsp; ✓ 🏆</div><b>3. Not yet, or done</b><div>“Not yet”: the reason goes back to Claude and it keeps working. “Met”: the goal ends and you hear a sound.</div></div>
+    <div class="panel"><div class="pe">⏸ 🐕</div><b>4. Waiting and the watchdog</b><div>If Claude stops while something runs in the background (like waiting for CI), the judge waits too. The watchdog reads the PRs every minute and writes a nudge message when Claude should act.</div></div>
+  </div>
+  <div class="legend" style="margin-top:10px"><span><span class="tk met">✓</span> judge said met</span><span><span class="tk no">✗</span> judge said not yet</span>
+    <span><span class="tk def">⏸</span> judge waited for background work</span><span><span class="tk skip">?</span> judge did not run (unexpected)</span></div>
+</section>`;
+
+function renderGoals() {
+  const gs = data.goalSessions || [];
+  const all = gs.flatMap((s) => s.goals.map((g) => ({ s, g, st: goalStory(s, g) })));
+  const by = (k) => all.filter((x) => x.st.group === k);
+  const you = by('you'), work = by('work'), done = by('done'), old = by('old');
+  const board = tiles([['🙋', you.length, 'need you', true], ['⚡', work.length, 'Claude is on it'], ['🏆', done.length, 'done in the last 3 days'], ['📦', old.length, 'replaced, cleared or closed']]);
+  const list = (xs) => xs.map((x) => goalCard(x.s, x.g, x.st)).join('');
+  return board + GOAL_HOWTO +
+    `<div class="sectitle">🙋 Needs you <span class="meta">${you.length ? 'these will not move until you act' : 'nothing, all good'}</span></div>` + list(you) +
+    `<div class="sectitle">⚡ Claude is on it <span class="meta">no action needed, just watch</span></div>` + (list(work) || '<div class="meta">No goal in progress.</div>') +
+    (done.length ? `<details class="sect"><summary>🏆 Done in the last 3 days (${done.length})</summary>${list(done)}</details>` : '') +
+    (old.length ? `<details class="sect"><summary>📦 Replaced, cleared or closed (${old.length})</summary>${list(old)}</details>` : '') +
+    `<details class="sect"><summary>🐕 The watchdog: what it checks and its rules</summary>${watcherHtml()}</details>`;
+}
+
+function keepDetails(fn) {
+  const key = (x) => (x.closest('.card, .sc')?.id || '') + '|' + x.textContent;
+  const open = new Set([...document.querySelectorAll('details > summary')].filter((x) => x.parentElement.open).map(key));
+  const closed = new Set([...document.querySelectorAll('details > summary')].filter((x) => !x.parentElement.open).map(key));
+  fn();
+  document.querySelectorAll('details > summary').forEach((x) => {
+    const k = key(x);
+    if (open.has(k)) x.parentElement.open = true; else if (closed.has(k)) x.parentElement.open = false;
+  });
+}
+
+const legend = `<div class="legend">
+  <span>🦉 PM</span><span>🦁 lead</span><span>🦊🐼 devs</span><span>🕵️ QA</span><span>🐿️ explorer</span><span>🐕 web fetch</span>
+  <span>· ⚡ working</span><span>✅ done</span><span>💥 failed</span><span>😴 quiet 15+ min</span>
+  <span>· ✍️ green = wrote under 5 min ago, yellow under 15, red older</span></div>`;
+
+// ---------- board view ----------
+function agentRow(a, tag) {
+  const c = who(a);
+  const now = isActive(a)
+    ? (a.now ? `${toolIcon(a.now.kind === 'tool' ? a.now.name : null)} ${esc(a.now.kind === 'tool' ? toolName(a.now.name) + ': ' : '')}${esc((a.now.detail || '').split('\n')[0].slice(0, 200))}` : 'warming up…')
+    : esc(a.error ? '💥 ' + a.error : (MOOD_TXT[a.status] || a.status));
+  return `<div class="ar ${esc(a.status)}" data-file="${esc(a.file)}" data-label="${esc(c.e + ' ' + a.type + ' · ' + a.description)}"
+    title="${esc(c.n + (tag ? ' · ' + tag : '') + '\n' + (a.description || '') + (a.now ? '\n' + a.now.detail : '') + (a.model ? '\n' + modelName(a.model) : ''))}">
+    <span class="e">${c.e}</span>
+    <div style="min-width:0"><div class="l1"><b>${esc(c.n)}</b> · ${esc(a.description || a.type)}</div><div class="l2">${now}</div></div>
+    <span class="t">${MOOD[a.status] || ''} ${ago(a.updated)}</span></div>`;
+}
+
+function av2(a, tag) {
+  const c = who(a);
+  return `<span class="av2 ${esc(a.status)}" style="--avbg:${c.bg}" data-file="${esc(a.file)}" data-label="${esc(c.e + ' ' + a.type + ' · ' + a.description)}"
+    title="${esc(c.n + ' · ' + (MOOD_TXT[a.status] || a.status) + (tag ? '\n' + tag : '') + '\n' + (a.description || '') + (a.updated ? '\nlast write ' + ago(a.updated) + ' ago' : ''))}">${c.e}<i>${MOOD[a.status] || '❔'}</i></span>`;
+}
+// all agents of a workflow in phase order, a thin bar between phases
+function wfTeam(w) {
+  const counted = w.agents.filter((a) => a.status !== 'replaced');
+  const order = [...w.phases, ...[...new Set(counted.map((a) => a.phase || '—'))].filter((p) => !w.phases.includes(p))];
+  return order.map((p) => counted.filter((a) => (a.phase || '—') === p)).filter((x) => x.length)
+    .map((as) => as.map((a) => av2(a, a.phase)).join('')).join('<span class="sep"></span>');
+}
+const repoShort = (r) => (r || '').split('/').pop();
+function prsHtml(s, big) {
+  if (!s.prs || !s.prs.length) return '';
+  const main = (() => { const n = new Map(); for (const p of s.prs) n.set(p.repo, (n.get(p.repo) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0][0]; })();
+  const list = [...s.prs].sort((a, b) => (['merged', 'closed'].includes(a.state) ? 1 : 0) - (['merged', 'closed'].includes(b.state) ? 1 : 0));
+  return `<div class="prs ${big ? 'big' : ''}"><span class="tl">🔀 PRs</span>${list.map((p) => {
+    const by = p.by ? who(p.by) : null;
+    const tip = `${p.repo} #${p.number}${p.title ? '\n' + p.title : ''}\n${p.state || 'state unknown'}${by ? '\nopened by ' + by.n + ' · ' + (p.by.description || '') : ''}${p.author ? '\nauthor ' + p.author : ''}`;
+    return `<a class="pr ${esc(p.state || '')}" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(tip)}">${by ? by.e + ' ' : ''}${p.repo !== main ? `<span class="pt" style="max-width:110px;color:var(--muted)">${esc(repoShort(p.repo))}</span>` : ''}#${p.number}${p.title ? `<span class="pt">${esc(p.title)}</span>` : ''}${p.state ? `<span class="ps">${esc(p.state)}</span>` : ''}</a>`;
+  }).join('')}</div>`;
+}
+
+function wfCompact(w, showDone) {
+  const counted = w.agents.filter((a) => a.status !== 'replaced');
+  const doneN = counted.filter((a) => a.status === 'done').length;
+  const pct = w.status === 'completed' ? 100 : counted.length ? Math.round(doneN / counted.length * 100) : 0;
+  const byPhase = new Map();
+  for (const a of counted) { const p = a.phase || '—'; if (!byPhase.has(p)) byPhase.set(p, []); byPhase.get(p).push(a); }
+  const order = [...w.phases, ...[...byPhase.keys()].filter((p) => !w.phases.includes(p))];
+  const phs = order.map((p) => {
+    const as = byPhase.get(p) || [];
+    const act = as.filter(isActive).length;
+    const cls = act ? 'current' : !as.length ? 'todo' : as.some((a) => a.status === 'failed') && !as.some((a) => a.status === 'done') ? 'failed' : 'done';
+    const mark = act ? `⚡${act}` : cls === 'done' ? '✓' : cls === 'failed' ? '💥' : '';
+    return `<span class="ph ${cls}" title="${esc(p)}: ${plural(as.length, 'agent')}">${phaseIcon(p)} ${esc(p)} ${mark}</span>`;
+  }).join('');
+  const shown = counted.filter((a) => isActive(a) || a.status === 'failed' || (showDone && a.status === 'done'))
+    .sort((a, b) => (isActive(b) ? 1 : 0) - (isActive(a) ? 1 : 0));
+  return `<div class="wfc ${esc(w.status)}">
+    <div class="wft">🏭 <span class="nm" title="${esc(w.name)}">${esc(w.name)}</span><span class="pill s-${esc(w.status)}">${esc(w.status)}</span>
+      <span class="meta">${doneN}/${counted.length} done${w.startTime ? ` · ${ago(w.startTime)}` : ''}</span></div>
+    ${counted.length ? `<div class="prog" title="${pct}%"><i style="width:${pct}%"></i></div>` : ''}
+    ${phs ? `<div class="phs">${phs}</div>` : ''}
+    ${counted.length ? `<div class="team" style="margin-top:6px"><span class="tl">👥 ${counted.length}</span>${wfTeam(w)}</div>` : ''}
+    ${shown.length ? `<div class="alist">${shown.map((a) => agentRow(a, a.phase)).join('')}</div>` : ''}
+  </div>`;
+}
+
+const asksYou = (s) => s.status !== 'busy' && (s.status === 'waiting' || (s.ask && ['AskUserQuestion', 'ExitPlanMode'].includes(s.ask.tool)));
+function askMini(s) {
+  const a = s.ask;
+  const parts = a?.questions?.length ? a.questions.map((q) => `<span class="qh" title="${esc(q.question)}">❓ ${esc(q.header || q.question.slice(0, 30))}</span>`).join('')
+    : a?.plan != null ? '<span class="qh">📝 plan to approve</span>' : a ? `<span class="qh">🔐 ${esc(toolName(a.tool))}</span>` : `<span class="qh">🙋 ${esc(s.waitingFor || 'input needed')}</span>`;
+  return `<div class="askmini" data-later="${esc(s.sessionId)}" data-on="" title="Click to show it again">${parts}<span class="more">➕ show</span></div>`;
+}
+function askHtml(s) {
+  const a = s.ask;
+  const open = `<button class="answerbtn" data-open="${esc(s.sessionId)}" title="Open the session in ${appName(s)} to answer">↗ Answer in ${isDesk(s) ? 'Claude app' : 'VS Code'}</button>`;
+  if (!a) return `<div class="askbox">${s.now ? `<div class="ctx">${esc(s.now.detail || '')}</div>` : ''}${open}</div>`;
+  const ctx = a.context ? `<div class="ctx" title="${esc(a.context)}">${esc(a.context.split('\n').filter(Boolean).slice(-6).join('\n'))}</div>` : '';
+  let body = '';
+  if (a.questions?.length) {
+    body = a.questions.map((q) => `<div class="askq ${q.multiSelect ? 'multi' : ''}">
+      ${q.header ? `<div class="qh">❓ ${esc(q.header)}${q.multiSelect ? ' · pick any' : ''}</div>` : ''}
+      <div class="qq">${esc(q.question)}</div>
+      ${q.options.map((o) => `<div class="qo ${/\(recommended\)/i.test(o.label) ? 'rec' : ''}"><span class="dot"></span><div><b>${esc(o.label)}</b>${o.description ? `<div class="qd">${esc(o.description)}</div>` : ''}</div></div>`).join('')}
+    </div>`).join('');
+  } else if (a.plan != null) {
+    body = `<div class="askq"><div class="qh">📝 Plan ready</div><div class="qq">Claude wants you to approve this plan before it starts.</div><div class="plan">${esc(a.plan)}</div></div>`;
+  } else {
+    body = `<div class="askq"><div class="qh">🔐 Permission</div><div class="qq">Claude wants to use ${esc(toolName(a.tool))}. Allow it?</div><div class="perm">${toolIcon(a.tool)} ${esc(a.detail || '')}</div></div>`;
+  }
+  return `<div class="askbox">${ctx}${body}${open}</div>`;
+}
+
+function boardCard(s, showDone, turn) {
+  const busy = s.status === 'busy';
+  const activeWf = s.workflows.filter((w) => w.status === 'running' || w.status === 'waiting');
+  const oldWf = s.workflows.filter((w) => !activeWf.includes(w));
+  const running = s.agents.filter(isActive);
+  const done = s.agents.filter((a) => !isActive(a));
+  const g = s.goals && s.goals[0] && s.goals[0].status === 'active' ? s.goals[0] : null;
+  const it = g ? watchFor(s.sessionId) : null;
+  const verdict = g ? (g.lastCheck ? (g.lastCheck.met ? '✅ met' : '❌ not yet') : '⏳ no verdict') : '';
+  const state = busy ? '<span class="pill s-busy">⚡ busy</span>' : s.status === 'waiting' ? `<span class="pill s-failed">🙋 ${esc(s.waitingFor || 'needs you')}</span>` : s.background?.length ? '<span class="pill s-watching">👀 watching</span>' : '<span class="pill s-idle">💤 idle</span>';
+  const blocked = turn && asksYou(s);
+  const min = blocked && isLater(s);
+  const said = turn && s.now ? (s.now.kind === 'tool' ? `${toolIcon(s.now.name)} ${toolName(s.now.name)}: ${s.now.detail}` : s.now.detail) : '';
+  return `<section class="sc ${turn ? (blocked ? 'blocked' + (min ? ' later' : '') : 'myturn') : busy ? 'busy' : s.background?.length ? 'watching' : ''} ${marks.has(s.sessionId) ? 'marked' : ''}" id="sess-${esc(s.sessionId)}" data-sid="${esc(s.sessionId)}">
+    ${markHtml(s.sessionId)}
+    <div class="sch">${mascot(busy, projColor(s.cwd), 38)}
+      <div style="min-width:0"><div class="sct" data-open="${esc(s.sessionId)}" title="${esc(s.title)}\nClick to open in ${appName(s)}">${esc(s.title)}</div>
+        <div class="scm">${state}<span class="chip" style="--chip:${projColor(s.cwd)}" title="${esc(s.cwd)}">📁 ${esc(project(s.cwd))}</span>${modelChip(s, true)}${freshPill(s.updated)}<span>🕐 ${ago(s.startedAt)}</span></div></div>
+      <div class="scb"><button data-open="${esc(s.sessionId)}" title="Open in ${appName(s)}">${isDesk(s) ? '🖥️' : '↗'}</button><button data-file="${esc(s.file || '')}" data-label="${esc(s.title)}" title="Read the transcript">📜</button></div>
+    </div>
+    ${turn ? `<div class="why ${blocked ? 'blocked' : 'myturn'}">${blocked ? `🙋 ${s.ask?.questions?.length ? `Claude asks you ${plural(s.ask.questions.length, 'question')}` : s.ask?.plan != null ? 'Plan waiting for your OK' : `Waiting for you: ${esc(s.waitingFor || 'input needed')}`} · ${ago(s.ask?.t || s.statusAt)} ago` : `✅ Finished ${ago(s.statusAt || s.updated)} ago, your turn`}
+      ${blocked ? `<button class="ytbtn" data-later="${esc(s.sessionId)}" data-on="${min ? '' : '1'}" title="${min ? 'Show the questions again' : 'Fold this up and come back to it later'}">${min ? '➕ Open' : '➖ Later'}</button>` : ''}
+      <button class="ytbtn" data-dismiss="${esc(s.sessionId)}" title="Hide until it finishes again">✓ Got it</button></div>` : ''}
+    ${blocked ? (min ? askMini(s) : askHtml(s)) : ''}
+    ${turn && !blocked && said ? `<div class="said" title="${esc(said)}">${esc(said.slice(0, 600))}</div>` : ''}
+    ${s.now && !turn ? `<div class="now" title="${esc(s.now.detail)}"><span class="k">${busy ? 'now' : 'last'}</span>${s.now.kind === 'tool' ? `${toolIcon(s.now.name)} ${esc(toolName(s.now.name))}: ` : '💬 '}${esc((s.now.detail || '').split('\n')[0].slice(0, 220))}</div>` : ''}
+    ${s.background?.length ? `<div class="bgl" title="${esc(s.background.join('\n'))}">👀 waiting on ${s.background.map((b) => esc(b.replace(/^[^:]+:\s*/, '').slice(0, 60))).join(' · ')}</div>` : ''}
+    ${g ? `<div class="gl" title="${esc(g.condition + (g.lastCheck && !g.lastCheck.met ? '\n\nJudge: ' + g.lastCheck.reason : ''))}">🏆 <span class="gc">${esc(g.condition)}</span><span class="meta">${verdict}</span>${it ? watchBadge(it) : ''}</div>` : ''}
+    ${prsHtml(s)}
+    ${activeWf.map((w) => wfCompact(w, showDone)).join('')}
+    ${s.agents.length ? `<div class="team"><span class="tl">👯 Helpers ${running.length ? `${running.length} working · ` : ''}${done.length} done</span>${[...s.agents].sort((a, b) => (isActive(b) ? 1 : 0) - (isActive(a) ? 1 : 0)).map((a) => av2(a)).join('')}</div>` : ''}
+    ${running.length ? `<div class="alist">${running.map((a) => agentRow(a)).join('')}</div>` : ''}
+    ${oldWf.length ? `<details class="past" open><summary>📦 ${plural(oldWf.length, 'earlier workflow')} · ${oldWf.reduce((n, w) => n + w.agents.filter((a) => a.status !== 'replaced').length, 0)} agents</summary>
+      ${oldWf.map((w) => `<div class="pw"><span>${{ completed: '🎉', failed: '💥', killed: '🪦', stopped: '🛑' }[w.status] || '🏭'} <b>${esc(w.name)}</b> · ${esc(w.status)}${w.startTime ? ` · ${ago(w.startTime)} ago` : ''}</span>${w.agents.some((a) => a.status !== 'replaced') ? `<div class="team">${wfTeam(w)}</div>` : '<span>· no agents ran</span>'}</div>`).join('')}</details>` : ''}
+    ${showDone && done.length ? `<details><summary>✅ ${done.length} finished helper${done.length > 1 ? 's' : ''}, details</summary><div class="alist">${done.map((a) => agentRow(a)).join('')}</div></details>` : ''}
+  </section>`;
+}
+
+function rollCallHtml(ss) {
+  const groups = ss.map((s) => {
+    const list = [...s.agents.filter(isActive).map((a) => ({ a, where: '' })),
+      ...s.workflows.flatMap((w) => w.agents.filter(isActive).map((a) => ({ a, where: w.name + (a.phase ? ' › ' + a.phase : '') })))];
+    return { s, list };
+  }).filter((g) => g.list.length);
+  if (!groups.length) return '';
+  const total = groups.reduce((n, g) => n + g.list.length, 0);
+  const rows = groups.map(({ s, list }) => `
+    <div class="rhead" data-jump="sess-${esc(s.sessionId)}" title="Jump to this session">${mascot(true, projColor(s.cwd), 22)}<span class="rt">${esc(s.title)}</span>
+      <span class="meta">📁 ${esc(project(s.cwd))} · ${plural(list.length, 'agent')}</span></div>
+    <div class="rgrp">${list.map(({ a, where }) => {
+      const c = who(a);
+      const now = a.now ? `${toolIcon(a.now.kind === 'tool' ? a.now.name : null)} ${esc(a.now.kind === 'tool' ? toolName(a.now.name) + ': ' : '')}${esc((a.now.detail || '').split('\n')[0].slice(0, 200))}` : 'warming up';
+      return `<div class="rrow ${esc(a.status)}" data-file="${esc(a.file)}" data-label="${esc(c.e + ' ' + a.type + ' · ' + a.description)}"
+        title="${esc((where ? where + '\n' : '') + (a.description || '') + '\n' + (a.now ? a.now.detail : ''))}">
+        <span class="re">${c.e}</span><span class="rn">${esc(c.n)}</span>
+        <span class="rd">${esc(a.description || a.type)} <span class="rdo">→ ${now}</span></span>
+        <span class="ra" title="last write">${MOOD[a.status] || ''}${ago(a.updated)}</span></div>`;
+    }).join('')}</div>`).join('');
+  return `<div class="sectitle" id="rollcall">🏃 Roll call <span class="meta">${plural(total, 'agent')} working in ${plural(groups.length, 'session')}. Click a line to read it, a session name to jump to it.</span></div><div class="roll">${rows}</div>`;
+}
+
+function render() {
+  if (!data) return;
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('label.tog').forEach((l) => { l.style.display = tab === 'sessions' ? '' : 'none'; });
+  $('updt').textContent = 'live · ' + clock(data.generatedAt);
+  $('upd').classList.remove('off');
+  if (tab === 'goals') { keepDetails(() => { $('root').innerHTML = renderGoals(); }); return; }
+  const hideIdle = $('hideIdle').checked, showDone = $('showDone').checked;
+  const ss = data.sessions;
+  const allAgents = ss.flatMap((s) => [...s.agents, ...s.workflows.flatMap((w) => w.agents)]);
+  const wfRunning = ss.flatMap((s) => s.workflows).filter((w) => w.status === 'running').length;
+  const goalsActive = ss.filter((s) => s.goals?.[0]?.status === 'active').length;
+  const failedNow = ss.flatMap((s) => s.workflows).filter((w) => w.status === 'running').flatMap((w) => w.agents).filter((a) => a.status === 'failed').length;
+  const lively = (s) => s.status === 'busy' || s.background?.length || s.workflows.some((w) => w.status === 'running' || w.status === 'waiting') || s.agents.some(isActive) || s.goals?.[0]?.status === 'active';
+  const DAY = 86400000;
+  // needs you: blocked on a prompt, or finished a turn in the last day and not hidden yet
+  const wantsYou = (s) => asksYou(s) || (s.status !== 'busy' && !s.background?.length && s.now && Date.now() - turnAt(s) < DAY
+    && !s.workflows.some((w) => w.status === 'running' || w.status === 'waiting') && !s.agents.some(isActive));
+  const yourTurn = ss.filter((s) => wantsYou(s) && !isHidden(s))
+    .sort((a, b) => turnAt(b) - turnAt(a));
+  const blockedNow = yourTurn.filter(asksYou).sort((a, b) => isLater(a) - isLater(b)), finishedNow = yourTurn.filter((s) => !asksYou(s));
+  if (needYou !== blockedNow.length) { needYou = blockedNow.length; updateMuteBtn(); }
+  const hiddenN = ss.filter((s) => wantsYou(s) && isHidden(s)).length;
+  const inTurn = new Set(yourTurn.map((s) => s.sessionId));
+  const stage = ss.filter((s) => lively(s) && !inTurn.has(s.sessionId));
+  const weight = (s) => s.agents.filter(isActive).length + s.workflows.flatMap((w) => w.agents).filter(isActive).length * 1 + (s.status === 'busy' ? 0.5 : 0);
+  const naps = ss.filter((s) => !lively(s) && !inTurn.has(s.sessionId));
+  const board = tiles([
+    ['🙋', blockedNow.length, `need your answer${finishedNow.length ? ` · ${finishedNow.length} finished` : ''}`, 'ask', 'yourturn'],
+    ['⚡', ss.filter((s) => s.status === 'busy').length, 'sessions busy', true],
+    ['👀', ss.filter((s) => s.status !== 'busy' && s.background?.length).length, 'watching in background', true],
+    ['🏭', wfRunning, 'workflows running', true],
+    ['🏃', allAgents.filter((a) => a.status === 'running').length, 'agents working', true, 'rollcall'],
+    ['🎯', goalsActive, 'active goals'],
+    ['💥', failedNow, 'failed in live workflows'],
+    ['💤', naps.length, `idle of ${ss.length} sessions`],
+  ]);
+  keepDetails(() => {
+    const turnHtml = yourTurn.length || hiddenN ? `<div class="yt" id="yourturn"><div class="ythead"><span class="sectitle" style="margin:0">🙋 Your turn</span>
+      <span class="meta">${yourTurn.length ? `${plural(yourTurn.length, 'session')} finished or blocked in the last day. Hide each one with ✓ Got it; it comes back when it finishes again.` : 'Nothing is waiting for you.'}</span>
+      ${hiddenN ? `<button class="ytbtn" data-unhide="1">👁 Show ${hiddenN} hidden</button>` : ''}
+      ${yourTurn.length > 1 ? `<button class="ytbtn" data-dismiss="${esc(finishedNow.map((s) => s.sessionId).join(','))}">✓ Hide all finished</button>` : ''}</div>
+      ${blockedNow.length ? `<div class="ylabel red">🙋 ${plural(blockedNow.length, 'session')} waiting for your answer${blockedNow.some(isLater) ? ` · ${blockedNow.filter(isLater).length} put off for later` : ''}</div><div class="stage wide">${blockedNow.map((s) => boardCard(s, showDone, true)).join('')}</div>` : ''}
+      ${finishedNow.length ? `<div class="ylabel">✅ ${plural(finishedNow.length, 'session')} finished, have a look</div><div class="stage">${finishedNow.map((s) => boardCard(s, showDone, true)).join('')}</div>` : ''}</div>` : '';
+    $('root').innerHTML = board + legend + turnHtml + (view === 'board' ? '' : rollCallHtml(ss)) +
+      `<div class="sectitle">🎬 On stage <span class="meta">${plural(stage.length, 'session')} doing something</span></div>` +
+      (!stage.length ? '<div class="empty"><span class="big">🛋️</span>Everyone is resting. Nothing is running.</div>'
+        : view === 'board' ? `<div class="stage">${[...stage].sort((a, b) => weight(b) - weight(a)).map((s) => boardCard(s, showDone)).join('')}</div>`
+        : stage.map((s) => sessionHtml(s, showDone)).join('')) +
+      (hideIdle || !naps.length ? '' : `<div class="sectitle">😴 Nap room <span class="meta">${plural(naps.length, 'idle session')}, newest first. Click one to read it.</span></div><div class="naps">${naps.map(napHtml).join('')}</div>`);
+  });
+}
+
+// ---------- change alerts ----------
+// Each refresh, compare the state of every session, workflow, agent and goal with the last one.
+// A change: plays one sound (beeps or a spoken sentence), shows a toast, marks the session card
+// with a badge until you click it, and goes into the "what happened" list.
+const MODES = ['voice', 'beep', 'off'];
+let mode = store.get('soundMode', store.get('muted', false) ? 'off' : 'voice');
+let actx = null;
+function audio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+  return actx;
+}
+const unlocked = () => actx && actx.state === 'running';
+function updateMuteBtn() {
+  const b = $('mute');
+  const locked = mode !== 'off' && !unlocked();
+  b.textContent = locked ? '🔈 Click to allow sound' : { voice: '🗣️ Voice', beep: '🔊 Beeps', off: '🔇 Muted' }[mode];
+  b.title = locked ? 'Browsers allow sound only after a click on the page'
+    : 'Sound mode. Click to switch: 🗣️ says what changed out loud, 🔊 beeps only, 🔇 silent';
+  b.className = 'sndbtn' + (mode === 'off' ? ' muted' : locked ? ' locked' : '');
+  const n = log.filter((x) => !x.seen).length;
+  $('bell').innerHTML = `🔔 ${n ? `<b class="cnt">${n}</b>` : ''}`;
+  $('bell').classList.toggle('has', n > 0);
+  const last = log.find((x) => !x.seen);
+  document.title = (needYou ? `🙋 ${needYou} need you · ` : '') + (n ? `(${n}) ${last.icon} ${last.text.slice(0, 40)} · Claude Crew` : 'Claude Crew');
+}
+$('mute').onclick = () => {
+  const ctx = audio();
+  if (mode !== 'off' && ctx && !unlocked()) { ctx.resume().then(() => { updateMuteBtn(); say({ kind: 'start', text: 'Sound is on', where: '' }); }); return; }
+  mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length]; store.set('soundMode', mode);
+  if (ctx) ctx.resume().then(() => { updateMuteBtn(); say({ kind: 'start', text: mode === 'voice' ? 'Voice is on' : 'Beeps are on', where: '' }); });
+  updateMuteBtn();
+};
+// Browsers only allow sound after a click on the page, so any click unlocks it.
+document.addEventListener('pointerdown', () => { const c = audio(); if (c && !unlocked()) c.resume().then(updateMuteBtn); }, { capture: true });
+
+// Notes as [frequency Hz, start s, length s, wave]
+const SOUNDS = {
+  start: [[660, 0, .09, 'triangle'], [880, .08, .12, 'triangle']],
+  done: [[784, 0, .1, 'sine'], [1047, .1, .18, 'sine']],
+  idle: [[523, 0, .12, 'sine'], [392, .12, .2, 'sine']],
+  failed: [[220, 0, .18, 'sawtooth'], [165, .17, .3, 'sawtooth']],
+  met: [[523, 0, .1, 'square'], [659, .1, .1, 'square'], [784, .2, .1, 'square'], [1047, .3, .35, 'square']],
+  notmet: [[330, 0, .12, 'triangle'], [262, .12, .22, 'triangle']],
+  info: [[988, 0, .08, 'sine']],
+};
+const PRIORITY = ['met', 'failed', 'notmet', 'done', 'idle', 'start', 'info'];
+function beep(kind) {
+  const ctx = audio();
+  if (!ctx || !unlocked()) return;
+  const t0 = ctx.currentTime + .02;
+  for (const [f, at, len, type] of SOUNDS[kind] || SOUNDS.info) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t0 + at);
+    g.gain.linearRampToValueAtTime(type === 'sine' || type === 'triangle' ? .22 : .08, t0 + at + .015);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + at + len);
+    o.connect(g).connect(ctx.destination); o.start(t0 + at); o.stop(t0 + at + len + .05);
+  }
+}
+// A name you can say: "my-project-85" -> "my project 85"
+const sayable = (t) => String(t || '').replace(/[-_/]+/g, ' ').replace(/\s+/g, ' ').slice(0, 60);
+function say(c, extra = 0) {
+  if (mode === 'off') return;
+  beep(c.kind);
+  if (mode !== 'voice' || !window.speechSynthesis || !unlocked()) return;
+  const more = extra ? `, and ${extra} more change${extra > 1 ? 's' : ''}` : '';
+  const u = new SpeechSynthesisUtterance(`${c.spoken || c.text}${c.where ? ', ' + sayable(c.where) : ''}${more}`);
+  u.rate = 1.1; u.volume = .9;
+  speechSynthesis.cancel();
+  setTimeout(() => speechSynthesis.speak(u), 450); // after the beep
+}
+
+const IMPORTANT = new Set(['met', 'failed', 'notmet', 'idle']);
+function toast(c) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + ({ done: 'good', met: 'good', failed: 'bad', notmet: 'bad', start: 'go' }[c.kind] || '');
+  el.innerHTML = `<span class="ti">${c.icon}</span><div style="min-width:0"><div class="tt">${esc(c.text)}</div><div class="ts">${esc(c.where)} · ${clock(c.at)} · click to jump there</div></div>`;
+  el.onclick = () => { jumpTo(c); el.remove(); };
+  $('toasts').appendChild(el);
+  while ($('toasts').children.length > 6) $('toasts').firstChild.remove();
+  setTimeout(() => { el.classList.add('bye'); setTimeout(() => el.remove(), 350); }, IMPORTANT.has(c.kind) ? 30000 : 9000);
+}
+
+// What happened, newest first. Each session keeps its latest unseen change as a badge on its card.
+const log = [];
+const marks = new Map(); // sessionId -> change
+function jumpTo(c) {
+  c.seen = true;
+  if (marks.get(c.sid) === c) marks.delete(c.sid);
+  if (tab !== 'sessions') { tab = 'sessions'; store.set('tab', tab); }
+  render();
+  const el = document.getElementById('sess-' + c.sid);
+  if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  else if (c.file) { $('drawer').classList.add('open'); loadDetail(c.file, c.label || c.where); }
+  updateMuteBtn();
+}
+function seeSession(sid) {
+  if (!marks.has(sid)) return;
+  marks.delete(sid);
+  for (const x of log) if (x.sid === sid) x.seen = true;
+  updateMuteBtn();
+}
+function markHtml(sid) {
+  const c = marks.get(sid);
+  if (!c) return '';
+  return `<span class="chg ${esc(c.kind)}" title="${esc(c.text)} (${clock(c.at)}). Click the card to clear.">🔔 ${c.icon} ${esc(c.short || c.text)} · ${ago(c.at)} ago</span>`;
+}
+function logHtml() {
+  if (!log.length) return '<div class="empty"><span class="big">🤫</span>Nothing changed since you opened the page.</div>';
+  return `<div class="meta" style="margin-bottom:8px">Every change since you opened the page, newest first. Click one to jump to its card.</div>` +
+    log.map((c, i) => `<div class="logrow ${c.seen ? 'seen' : ''} ${esc(c.kind)}" data-log="${i}">
+      <span class="ti">${c.icon}</span><div style="min-width:0"><div class="tt">${esc(c.text)}</div><div class="ts">${esc(c.where)} · ${clock(c.at)} (${ago(c.at)} ago)</div></div></div>`).join('');
+}
+$('bell').onclick = () => {
+  openFile = null;
+  $('dtitle').innerHTML = '<h2>🔔 What happened</h2>';
+  $('dbody').innerHTML = logHtml();
+  $('drawer').classList.add('open');
+};
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-log]');
+  if (r) { jumpTo(log[+r.dataset.log]); $('dbody').innerHTML = logHtml(); return; }
+  const card = e.target.closest('[data-sid]');
+  if (card && !e.target.closest('#drawer')) { seeSession(card.dataset.sid); card.querySelector('.chg')?.remove(); card.classList.remove('marked'); }
+});
+
+let prevSnap = null;
+function snapshot(d) {
+  const m = new Map();
+  for (const s of d.sessions) {
+    m.set('s:' + s.sessionId, { v: s.status, s });
+    for (const w of s.workflows) m.set('w:' + w.runId, { v: w.status, s, w });
+    for (const a of [...s.agents, ...s.workflows.flatMap((w) => w.agents)]) m.set('a:' + a.file, { v: a.status, s, a });
+    for (const g of s.goals || []) m.set('g:' + s.sessionId + '|' + g.setAt, { v: g.status + '#' + g.checks.length, s, g });
+  }
+  return m;
+}
+// short = badge text, spoken = what the voice says (the session name is added after it)
+function diff(prev, next) {
+  const out = [];
+  const add = (s, c) => out.push({ ...c, sid: s.sessionId, where: s.title, file: c.file || s.file, at: Date.now() });
+  for (const [k, n] of next) {
+    const p = prev.get(k);
+    if (p && p.v === n.v) continue;
+    const s = n.s;
+    if (k.startsWith('s:')) {
+      if (!p) add(s, { kind: 'info', icon: '👋', text: 'New session opened', short: 'new session', spoken: 'New session' });
+      else if (n.v === 'busy') add(s, { kind: 'start', icon: '⚡', text: 'Session started working', short: 'started working', spoken: 'Working' });
+      else if (n.v === 'idle') add(s, { kind: 'idle', icon: '💤', text: 'Session finished its turn and is waiting for you', short: 'waiting for you', spoken: 'Waiting for you' });
+      else add(s, { kind: 'info', icon: '🔄', text: `Session is now ${n.v}`, short: n.v, spoken: `Now ${n.v}` });
+    } else if (k.startsWith('w:')) {
+      const nm = n.w.name;
+      if (!p) add(s, { kind: 'start', icon: '🏭', text: `Workflow ${nm} started`, short: 'workflow started', spoken: 'Workflow started' });
+      else if (n.v === 'completed') add(s, { kind: 'done', icon: '🎉', text: `Workflow ${nm} completed`, short: 'workflow completed', spoken: 'Workflow completed' });
+      else if (n.v === 'failed' || n.v === 'killed') add(s, { kind: 'failed', icon: '💥', text: `Workflow ${nm} ${n.v}`, short: `workflow ${n.v}`, spoken: `Workflow ${n.v}` });
+      else add(s, { kind: 'info', icon: '🏭', text: `Workflow ${nm} is now ${n.v}`, short: `workflow ${n.v}`, spoken: `Workflow ${n.v}` });
+    } else if (k.startsWith('a:')) {
+      const c = who(n.a), lbl = `${c.n}: ${n.a.description || n.a.type}`;
+      const base = { file: n.a.file, label: c.e + ' ' + n.a.type + ' · ' + n.a.description };
+      const sp = sayable(n.a.description || c.n);
+      if (!p) { if (n.v === 'running') add(s, { ...base, kind: 'start', icon: c.e, text: `${lbl} started`, short: `${c.n} started`, spoken: `${c.n} started ${sp}` }); }
+      else if (n.v === 'done') add(s, { ...base, kind: 'done', icon: '✅', text: `${lbl} is done`, short: `${c.n} done`, spoken: `${c.n} finished ${sp}` });
+      else if (n.v === 'failed') add(s, { ...base, kind: 'failed', icon: '💥', text: `${lbl} failed`, short: `${c.n} failed`, spoken: `${c.n} failed` });
+      else if (n.v === 'stale') add(s, { ...base, kind: 'info', icon: '😴', text: `${lbl} went quiet for 15 min`, short: `${c.n} went quiet`, spoken: `${c.n} went quiet` });
+      else if (n.v === 'running' && p.v === 'stale') add(s, { ...base, kind: 'info', icon: c.e, text: `${lbl} woke up`, short: `${c.n} woke up`, spoken: `${c.n} woke up` });
+    } else if (k.startsWith('g:')) {
+      const g = n.g, cond = `“${g.condition.slice(0, 80)}”`;
+      if (!p) { if (g.status === 'active') add(s, { kind: 'start', icon: '🎯', text: `Goal set: ${cond}`, short: 'goal set', spoken: 'Goal set' }); continue; }
+      const [pst] = p.v.split('#');
+      if (g.status === 'met' && pst !== 'met') add(s, { kind: 'met', icon: '🏆', text: `Goal met: ${cond}`, short: 'goal met!', spoken: 'Goal met' });
+      else if (g.status !== pst) add(s, { kind: 'info', icon: '🎯', text: `Goal ${g.status}: ${cond}`, short: `goal ${g.status}`, spoken: `Goal ${g.status}` });
+      else if (g.lastCheck && !g.lastCheck.met) add(s, { kind: 'notmet', icon: '🧑‍⚖️', text: `Goal checked, not met yet: ${g.lastCheck.reason.slice(0, 120)}`, short: 'goal not met yet', spoken: 'Goal not met yet' });
+    }
+  }
+  for (const [k, p] of prev) {
+    if (!next.has(k) && k.startsWith('s:')) add(p.s, { kind: 'idle', icon: '🚪', text: 'Session closed', short: 'closed', spoken: 'Session closed', file: null });
+  }
+  return out;
+}
+function announce(d) {
+  const snap = snapshot(d);
+  if (prevSnap) {
+    const changes = diff(prevSnap, snap);
+    if (changes.length) {
+      changes.sort((a, b) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind));
+      log.unshift(...changes); log.splice(200);
+      for (const c of [...changes].reverse()) {
+        const cur = marks.get(c.sid);
+        if (!cur || cur.seen || PRIORITY.indexOf(c.kind) <= PRIORITY.indexOf(cur.kind) || Date.now() - cur.at > 120000) marks.set(c.sid, c);
+      }
+      changes.slice(0, 6).forEach(toast);
+      say(changes[0], changes.length - 1);
+      updateMuteBtn();
+      if (!openFile && $('drawer').classList.contains('open') && $('dtitle').textContent.includes('What happened')) $('dbody').innerHTML = logHtml();
+    }
+  }
+  prevSnap = snap;
+}
+updateMuteBtn();
+
+let watch = { items: [] };
+async function refresh() {
+  try {
+    const [r, w] = await Promise.all([fetch('/api/state'), fetch('/api/watch').catch(() => null)]);
+    data = await r.json();
+    if (w && w.ok) watch = await w.json();
+    if (data.error) throw new Error(data.error);
+    announce(data);
+    render();
+    if (openFile) loadDetail(openFile, openLabel, true);
+  } catch (e) { $('updt').textContent = 'server not reachable'; $('upd').classList.add('off'); }
+}
+
+const EV_ICON = { text: '💬', user: '🙋', result: '📦', error: '💥' };
+async function loadDetail(file, label, quiet) {
+  openFile = file; openLabel = label;
+  const r = await fetch('/api/detail?file=' + encodeURIComponent(file));
+  if (!r.ok) { $('dbody').innerHTML = '<div class="empty"><span class="big">🫥</span>Transcript not found.</div>'; return; }
+  const d = await r.json();
+  const body = $('dbody');
+  const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+  $('dtitle').innerHTML = `<h2>${esc(label)}</h2><div class="meta mono">${esc(file)}</div>${d.meta?.pickedEffortModel ? `<div class="meta">🧠 ${esc(d.meta.pickedEffortModel)}</div>` : ''}`;
+  body.innerHTML = (d.prompt ? `<div class="phlabel">📜 Task given</div><div class="prompt">${esc(d.prompt)}</div>` : '') +
+    `<div class="phlabel" style="margin-top:16px">🎞️ Recent activity (newest at bottom)</div>` +
+    d.events.map((e) => `<div class="ev ${e.kind}"><span class="ei">${e.kind === 'tool' ? toolIcon(e.name) : EV_ICON[e.kind] || '•'}</span>
+      <div class="eb"><div class="eh"><span>${clock(e.t)}</span><span>${e.kind === 'tool' ? esc(toolName(e.name)) : e.kind === 'text' ? 'Claude says' : e.kind}</span></div><div class="body">${esc(e.detail)}</div></div></div>`).join('');
+  if (!quiet || atBottom) body.scrollTop = body.scrollHeight;
+}
+
+async function openInApp(sid, title) {
+  const t = { kind: 'info', icon: '🚀', text: isDesk((data.sessions || []).find((x) => x.sessionId === sid)) ? 'Opening in the Claude app…' : 'Opening in VS Code…', where: title, at: Date.now(), sid };
+  try {
+    const r = await fetch('/api/open?session=' + encodeURIComponent(sid), { method: 'POST', headers: { 'x-crew': '1' } });
+    const j = await r.json();
+    if (!j.ok) { t.icon = '😕'; t.text = 'Could not open: ' + (j.error || 'unknown'); }
+  } catch { t.icon = '😕'; t.text = 'Server not reachable'; }
+  toast(t);
+}
+document.addEventListener('click', (e) => {
+  const lt = e.target.closest('[data-later]');
+  if (lt) { setLater(lt.dataset.later, !!lt.dataset.on); return; }
+  const dm = e.target.closest('[data-dismiss]');
+  if (dm) { dismiss(dm.dataset.dismiss.split(',').filter(Boolean)); return; }
+  if (e.target.closest('[data-unhide]')) { for (const s of data.sessions) delete dismissed[s.sessionId]; store.set('dismissed', dismissed); render(); return; }
+  const j = e.target.closest('[data-jump]');
+  if (j) { const t = document.getElementById(j.dataset.jump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const op = e.target.closest('[data-open]');
+  if (op && !e.target.closest('[data-file]') && !e.target.closest('#drawer')) {
+    const s = (data.sessions || []).find((x) => x.sessionId === op.dataset.open) || (data.goalSessions || []).find((x) => x.sessionId === op.dataset.open);
+    openInApp(op.dataset.open, s ? s.title : '');
+    return;
+  }
+  const el = e.target.closest('[data-file]');
+  if (el && el.dataset.file && !e.target.closest('#drawer') && !e.target.closest('summary')) { $('drawer').classList.add('open'); loadDetail(el.dataset.file, el.dataset.label); }
+});
+$('dclose').onclick = () => { $('drawer').classList.remove('open'); openFile = null; };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('dclose').click(); });
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

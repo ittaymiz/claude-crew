@@ -1,0 +1,7 @@
+# state the server writes about your own sessions
+notified.json
+watch-sent.json
+server.log
+*.log
+node_modules/
+.DS_Store
